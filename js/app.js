@@ -278,7 +278,6 @@ function render() {
   $('#name').replaceChildren(...c.name.split(/(?<=・)/).flatMap((t, i) => i ? [document.createElement('wbr'), t] : [t]));  // allow a line break after ・
   setText('#name-en', c.en || (defaultById.get(c.id) || {}).en);
   { const nat = c.nat || (defaultById.get(c.id) || {}).nat; setText('#name-native', nat && nat !== $('#name-en').textContent && nat !== c.name ? nat : ''); }   // hide when identical to the English or Japanese name
-  fitName();
   setText('#region-chip', c.region);
   $('#region-chip').hidden = !c.region;
   setRich('#f-capital', c.capital); setRich('#f-currency', currencyText(c));
@@ -297,6 +296,7 @@ function render() {
   const i = vis.indexOf(cur) + 1;
   $('#pos').textContent = `${i} / ${vis.length}`;
   updateCounts();
+  fitName();          // after ALL texts are in place, so the first card is fitted too
   saveState();
   preloadAround();
 }

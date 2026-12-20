@@ -148,8 +148,8 @@ body.maps-min .hero{align-self:center}
 
 /* ---------- quiz ---------- */
 body.hidden-answer .blindable{filter:blur(14px);user-select:none}
-.reveal{display:none;position:absolute;right:var(--gap);bottom:calc(var(--gap) + 3em);z-index:3;background:var(--panel2);border-style:dashed;color:var(--text);flex:none}
-body.hidden-answer .reveal{display:block}
+.reveal{display:none;background:var(--panel2);border:1px dashed var(--accent);color:var(--text);padding:.3em .9em;font-size:.88rem;flex:none}
+body.hidden-answer .reveal{display:inline-flex}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);z-index:3;text-align:center}
 #empty[hidden]{display:none}#empty .big{font-size:5rem}
 #toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000c;border:1px solid var(--line);border-radius:99px;padding:.5em 1.1em;z-index:4;font-size:.9rem;pointer-events:none}

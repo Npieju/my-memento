@@ -19,6 +19,7 @@
       <label class="sel"><select id="region" aria-label="地域"></select><kbd class="k" title="押すたびに地域を切替">R</kbd></label>
     </div>
     <div class="spacer"></div>
+    <button id="reveal" class="reveal" hidden>答えを見る <span class="lbl-x">（タップ / Space）</span></button>
     <div class="pos" id="pos"></div>
     <button class="icon" id="btn-view" title="表示設定（見ながら調整）(V)">🎨<kbd class="k">V</kbd></button>
     <button class="icon" id="btn-settings" title="データ・設定 (O)">⚙<kbd class="k">O</kbd></button>
@@ -48,8 +49,6 @@
       <figure class="map main panel" data-panel="world" data-label="世界地図"><svg id="map-world" aria-label="世界地図"></svg><figcaption>世界地図 <kbd class="k">M</kbd></figcaption></figure>
       <figure class="map zoom panel" data-panel="zoom" data-label="周辺を拡大"><svg id="map-zoom" aria-label="周辺拡大"></svg><figcaption>周辺を拡大 <kbd class="k">Z</kbd></figcaption></figure>
     </section>
-
-    <button id="reveal" class="reveal" hidden>タップ / Space で答えを見る</button>
     <div id="toast" hidden></div>
     <div id="empty" hidden>
       <div class="big">🎉</div>
