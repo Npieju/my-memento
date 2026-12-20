@@ -339,43 +339,107 @@ function refreshInfo() {
   $('#progress-info').textContent = `記憶済み ${known.size} / ${countries.length}`;
 }
 
-/* ---------- per-user view options ---------- */
+/* ---------- per-user view options (floating, translucent panel) ---------- */
+// [key, label, element selector, sizable, default size in "u" units (what the CSS uses), selector whose rendered font-size we report]
 const VIEW_ITEMS = [
-  ['name', '国名', '#name', true], ['nameEn', '　└ 英語名', '#name-en', true], ['nameNative', '　└ 現地での表記', '#name-native', true], ['region', '地域タグ', '#region-chip', true], ['flag', '国旗（大きさ）', '.flagbox', true],
-  ['capital', '首都', '.fact[data-k=capital]', true], ['currency', '通貨', '.fact[data-k=currency]', true], ['rate', '　└ 為替レート', '#f-rate', true],
-  ['gdp', '1人当たりGDP', '.fact[data-k=gdp]', true], ['languages', '公用語', '.fact[data-k=languages]', true],
-  ['industries', '主要産業', '.fact[data-k=industries]', true], ['note', 'ポイント', '.fact[data-k=note]', true],
-  ['world', '世界地図', '.map.main', false], ['zoom', '周辺の拡大図', '.map.zoom', false],
+  ['name', '国名', '#name', true, 6, '#name'],
+  ['nameEn', '　└ 英語名', '#name-en', true, 2.3, '#name-en'],
+  ['nameNative', '　└ 現地での表記', '#name-native', true, 2.1, '#name-native'],
+  ['region', '地域タグ', '#region-chip', true, 1.1, '#region-chip'],
+  ['flag', '国旗（幅）', '.flagbox', true, 27, '.flagbox'],
+  ['capital', '首都', '.fact[data-k=capital]', true, 3.4, '.fact[data-k=capital] dd'],
+  ['currency', '通貨', '.fact[data-k=currency]', true, 2.2, '.fact[data-k=currency] dd'],
+  ['rate', '　└ 為替レート', '#f-rate', true, 1.5, '#f-rate'],
+  ['gdp', '1人当たりGDP', '.fact[data-k=gdp]', true, 1.7, '.fact[data-k=gdp] dd'],
+  ['languages', '公用語', '.fact[data-k=languages]', true, 2.2, '.fact[data-k=languages] dd'],
+  ['industries', '主要産業', '.fact[data-k=industries]', true, 1.7, '.fact[data-k=industries] dd'],
+  ['note', 'ポイント', '.fact[data-k=note]', true, 1.7, '.fact[data-k=note] dd'],
+  ['world', '世界地図', '.map.main', false],
+  ['zoom', '周辺の拡大図', '.map.zoom', false],
 ];
-let view = LS.get('view', {});            // { key: { show: bool, size: number } }
-const vget = k => Object.assign({ show: true, size: 1 }, view[k]);
+const ROLE_FACTOR = { em: 1.5, normal: 1, sub: .7 };
+const ITEM = Object.fromEntries(VIEW_ITEMS.map(i => [i[0], i]));
+let view = LS.get('view', {});            // { key: { show, size (multiplier of the default), role } }
+const vget = k => Object.assign({ show: true, size: 1, role: 'normal' }, view[k]);
+const vset = (k, patch) => { view[k] = { ...vget(k), ...patch }; LS.set('view', view); };
+
 function applyView() {
   const root = document.documentElement;
   for (const [k, , sel, sizable] of VIEW_ITEMS) {
     const v = vget(k);
-    document.querySelectorAll(sel).forEach(e => e.classList.toggle('off', !v.show));
+    document.querySelectorAll(sel).forEach(e => {
+      e.classList.toggle('off', !v.show);
+      e.classList.toggle('role-em', v.role === 'em');
+      e.classList.toggle('role-sub', v.role === 'sub');
+    });
     if (sizable) root.style.setProperty('--s-' + k, v.size);
     if (k === 'flag' || k === 'world' || k === 'zoom') document.body.classList.toggle(k + '-off', !v.show);
   }
   document.body.classList.toggle('maps-off', !vget('world').show && !vget('zoom').show);
   fitName();
+  if (!$('#viewpanel').hidden) refreshPx();
+}
+function renderedPx(k) {
+  const it = ITEM[k], e = it[5] && document.querySelector(it[5]);
+  if (!e || e.classList.contains('off') || e.offsetParent === null) return '–';
+  return Math.round(k === 'flag' ? e.getBoundingClientRect().width : parseFloat(getComputedStyle(e).fontSize)) + 'px';
+}
+function refreshPx() { for (const o of document.querySelectorAll('#view-opts output[data-k]')) o.textContent = renderedPx(o.dataset.k); }
+
+const PRESETS = {
+  '標準': {},
+  '国名を強調': { name: { role: 'em' } },
+  '首都を強調': { capital: { role: 'em' }, name: { role: 'sub' }, nameEn: { role: 'sub' }, nameNative: { role: 'sub' } },
+  '通貨を強調': { currency: { role: 'em' }, rate: { role: 'em' }, capital: { role: 'sub' } },
+  '経済を強調': { gdp: { role: 'em' }, industries: { role: 'em' }, currency: { role: 'em' }, languages: { role: 'sub' }, note: { role: 'sub' } },
+  'シンプル': { nameEn: { show: false }, nameNative: { show: false }, region: { show: false }, currency: { show: false }, rate: { show: false }, gdp: { show: false },
+    languages: { show: false }, industries: { show: false }, note: { show: false }, zoom: { show: false } },
+};
+function applyPreset(name) {
+  view = {};
+  for (const [k, p] of Object.entries(PRESETS[name])) view[k] = { show: true, size: ROLE_FACTOR[p.role || 'normal'], role: p.role || 'normal', ...(p.show === false ? { show: false } : {}) };
+  LS.set('view', view); applyView();
 }
 function buildViewOpts() {
   const box = $('#view-opts'); box.innerHTML = '';
-  for (const [k, label, , sizable] of VIEW_ITEMS) {
+  $('#vp-presets').replaceChildren(...Object.keys(PRESETS).map(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => applyPreset(n); return b; }));
+  for (const [k, label, , sizable, base] of VIEW_ITEMS) {
     const v = vget(k);
     const l = document.createElement('label'); l.className = 'show';
     l.innerHTML = '<input type="checkbox"> <span></span>'; l.querySelector('span').textContent = label;
     const cb = l.querySelector('input'); cb.checked = v.show;
-    cb.onchange = () => { view[k] = { ...vget(k), show: cb.checked }; LS.set('view', view); applyView(); };
-    box.append(l);
+    const cells = [l];
     if (sizable) {
-      const r = document.createElement('input'); r.type = 'range'; r.min = .5; r.max = 2.5; r.step = .1; r.value = v.size;
-      const o = document.createElement('output'); o.textContent = Math.round(v.size * 100) + '%';
-      r.oninput = () => { o.textContent = Math.round(r.value * 100) + '%'; view[k] = { ...vget(k), size: +r.value }; LS.set('view', view); applyView(); };
-      box.append(r, o);
-    } else { const n = document.createElement('span'); n.className = 'na'; n.textContent = '表示／非表示のみ'; box.append(n); }
+      const seg = document.createElement('div'); seg.className = 'rseg';
+      const range = document.createElement('input'); range.type = 'range';
+      const lo = k === 'flag' ? 8 : .8, hi = k === 'flag' ? 44 : 12;
+      range.min = lo; range.max = hi; range.step = .1; range.value = +(base * v.size).toFixed(1);
+      const out = document.createElement('output'); out.dataset.k = k;
+      for (const [role, txt] of [['em', '強'], ['normal', '標'], ['sub', 'サ']]) {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.role = role; b.textContent = txt;
+        b.title = { em: '強調（大きく・強調色）', normal: '標準', sub: 'サブ情報（小さく・控えめ）' }[role];
+        b.classList.toggle('on', v.role === role);
+        b.onclick = () => {
+          vset(k, { role, size: ROLE_FACTOR[role] });
+          seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+          range.value = +(base * ROLE_FACTOR[role]).toFixed(1); applyView();
+        };
+        seg.append(b);
+      }
+      range.oninput = () => { vset(k, { size: +range.value / base }); applyView(); };
+      cells.push(seg, range, out);
+    } else {
+      const n = document.createElement('span'); n.className = 'na'; n.textContent = '表示／非表示のみ'; cells.push(n);
+    }
+    cb.onchange = () => { vset(k, { show: cb.checked }); cells.forEach(c => c.classList.toggle('row-off', !cb.checked)); applyView(); };
+    cells.forEach(c => c.classList.toggle('row-off', !v.show));
+    box.append(...cells);
   }
+  refreshPx();
+}
+function toggleViewPanel(force) {
+  const p = $('#viewpanel'); const open = force ?? p.hidden;
+  p.hidden = !open; if (open) { buildViewOpts(); } $('#btn-view').classList.toggle('on', open);
 }
 
 /* ---------- minimizable panels ---------- */
@@ -412,7 +476,7 @@ function toggleBar() {
 /* ---------- wiring ---------- */
 function init() {
   buildMaps();
-  buildIndex(); fillRegions(); initPanels(); buildViewOpts(); applyView();
+  buildIndex(); fillRegions(); initPanels(); applyView();
   cur = state.current && byName.has(state.current) ? state.current : order[0];
   $('#interval').value = String(state.interval);
   $('#btn-shuffle').classList.toggle('on', state.shuffle);
@@ -439,6 +503,11 @@ function init() {
   const dlg = $('#dlg');
   const openSettings = () => { refreshInfo(); $('#csv-msg').textContent = ''; dlg.showModal(); };
   $('#btn-settings').onclick = openSettings;
+  $('#dlg-close').onclick = () => dlg.close();
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });   // click on the backdrop / padding closes
+  document.addEventListener('pointerdown', e => {                                 // click or tap outside the view panel closes it
+    if (!$('#viewpanel').hidden && !e.target.closest('#viewpanel, #btn-view')) toggleViewPanel(false);
+  });
   $('#csv-file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     const m = $('#csv-msg'); m.classList.remove('err');
@@ -447,7 +516,13 @@ function init() {
     e.target.value = '';
   };
   $('#btn-default-data').onclick = () => { customData = null; LS.del('custom'); applyDataset(); $('#csv-msg').textContent = '標準データに戻しました'; };
-  $('#btn-reset-view').onclick = () => { view = {}; LS.del('view'); document.documentElement.removeAttribute('style'); buildViewOpts(); applyView(); };
+  $('#btn-reset-view').onclick = () => { view = {}; LS.del('view'); buildViewOpts(); applyView(); };
+  $('#btn-view').onclick = () => toggleViewPanel();
+  $('#vp-close').onclick = () => toggleViewPanel(false);
+  const op = $('#vp-op'); op.value = LS.get('vpOpacity', .8);
+  const setOp = () => { document.documentElement.style.setProperty('--vp-a', op.value); LS.set('vpOpacity', +op.value); };
+  op.oninput = setOp; setOp();
+  addEventListener('resize', () => { if (!$('#viewpanel').hidden) refreshPx(); });
   $('#btn-reset-progress').onclick = () => { known.clear(); saveKnown(); ensureCurrent(); render(); refreshInfo(); };
 
   addEventListener('keydown', e => {
@@ -471,6 +546,8 @@ function init() {
     else if (k === 'z') toggleMin('zoom');
     else if (k === 'g') toggleMin('flag');
     else if (k === 'o') openSettings();
+    else if (k === 'v') toggleViewPanel();
+    else if (k === 'escape') toggleViewPanel(false);
   });
   // auto-hide the bars while a slideshow is running
   let idleT;

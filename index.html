@@ -20,6 +20,7 @@
     </div>
     <div class="spacer"></div>
     <div class="pos" id="pos"></div>
+    <button class="icon" id="btn-view" title="表示設定（見ながら調整）(V)">🎨<kbd class="k">V</kbd></button>
     <button class="icon" id="btn-settings" title="データ・設定 (O)">⚙<kbd class="k">O</kbd></button>
   </header>
 
@@ -87,15 +88,20 @@
   </footer>
 </div>
 
+<aside id="viewpanel" hidden aria-label="表示設定">
+  <header>
+    <b>表示設定</b>
+    <label class="op">透明度 <input type="range" id="vp-op" min="0.3" max="1" step="0.05"></label>
+    <button type="button" id="vp-close" class="icon" title="閉じる (V / Esc)">✕</button>
+  </header>
+  <div class="presets" id="vp-presets"></div>
+  <div id="view-opts" class="view-opts"></div>
+  <footer><span class="muted">強＝強調　標＝標準　サ＝サブ情報。スライダーは各項目の実サイズ（px）を表示します。</span><button type="button" id="btn-reset-view">初期化</button></footer>
+</aside>
+
 <dialog id="dlg">
   <form method="dialog">
-    <h2>データと設定</h2>
-    <section>
-      <h3>表示のカスタマイズ</h3>
-      <p class="muted">項目ごとに表示／非表示と文字サイズ（国旗は大きさ）を変えられます。設定はこのブラウザに保存されます。</p>
-      <div id="view-opts" class="view-opts"></div>
-      <div class="row"><button type="button" id="btn-reset-view">表示設定を初期化</button></div>
-    </section>
+    <div class="dlg-head"><h2>データと設定</h2><button type="button" id="dlg-close" class="icon" title="閉じる (Esc)">✕</button></div>
     <section>
       <h3>データ</h3>
       <p class="muted" id="dataset-info"></p>
@@ -117,7 +123,7 @@
     <section>
       <h3>キーボード</h3>
       <p class="muted keys">
-        <kbd>←</kbd><kbd>→</kbd> 前／次　<kbd>Space</kbd> 次へ（クイズ中は答え表示）　<kbd>K</kbd> 覚えた→次へ／戻す　<kbd>P</kbd> オートプレイ　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> すべて／未記憶／記憶済み　<kbd>R</kbd> 地域切替　<kbd>I</kbd> 間隔切替　<kbd>Q</kbd> クイズ　<kbd>S</kbd> シャッフル　<kbd>M</kbd> 世界地図の最小化　<kbd>Z</kbd> 拡大図の最小化　<kbd>G</kbd> 国旗の最小化　<kbd>F</kbd> 全画面　<kbd>H</kbd> 操作バー表示切替　<kbd>O</kbd> 設定</p>
+        <kbd>←</kbd><kbd>→</kbd> 前／次　<kbd>Space</kbd> 次へ（クイズ中は答え表示）　<kbd>K</kbd> 覚えた→次へ／戻す　<kbd>P</kbd> オートプレイ　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> すべて／未記憶／記憶済み　<kbd>R</kbd> 地域切替　<kbd>I</kbd> 間隔切替　<kbd>Q</kbd> クイズ　<kbd>S</kbd> シャッフル　<kbd>M</kbd> 世界地図の最小化　<kbd>Z</kbd> 拡大図の最小化　<kbd>G</kbd> 国旗の最小化　<kbd>F</kbd> 全画面　<kbd>H</kbd> 操作バー表示切替　<kbd>O</kbd> データ設定　<kbd>V</kbd> 表示設定（見ながら調整）</p>
       <p class="muted">各パネルの右上の「–」でも最小化できます（状態は保存されます）。</p>
     </section>
     <div class="row end"><button value="close" class="primary">閉じる</button></div>
