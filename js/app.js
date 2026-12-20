@@ -119,6 +119,14 @@ function rateText(c) {
   return `1 USD ≈ ${v.toLocaleString('en-US', { maximumFractionDigits: f, minimumFractionDigits: f })} ${cur}（${d.getMonth() + 1}/${d.getDate()}時点）`;
 }
 
+function currencyText(c) {
+  const code = c.cur || (defaultById.get(c.id) || {}).cur;
+  if (!code) return c.currency;
+  const sym = window.CUR_SYMBOLS[code];
+  const name = sym ? c.currency.split(`（${sym}）`).join('') : c.currency;   // avoid repeating a symbol the name already carries
+  return `${name}（${sym && sym !== code ? sym + ' ' : ''}${code}）`;   // rendered as a small annotation
+}
+
 /* ---------- flag preloading ---------- */
 const flagCache = new Map();   // keeps decoded images referenced so the browser doesn't evict them
 const flagSrc = c => { const code = flagToCode(c.flag) || c.id; return code ? `flags/${code.toLowerCase()}.svg` : null; };
@@ -173,7 +181,7 @@ function render() {
   fitName();
   setText('#region-chip', c.region);
   $('#region-chip').hidden = !c.region;
-  setRich('#f-capital', c.capital); setRich('#f-currency', c.currency);
+  setRich('#f-capital', c.capital); setRich('#f-currency', currencyText(c));
   setRich('#f-languages', c.languages); setText('#f-note', c.note);
   const eco = defaultById.get(c.id) || {};
   const gdp = c.gdp ?? eco.gdp, yr = c.gdp != null ? c.gdpYear : eco.gdpYear;
