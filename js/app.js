@@ -208,6 +208,7 @@ function fitNameOnly() {
   h.classList.toggle('nowrap', n <= 6);
   h.style.fontSize = '';
   let fs = parseFloat(getComputedStyle(h).fontSize);
+  if (n > 6) { fs *= Math.max(.55, Math.pow(6.5 / n, .6)); h.style.fontSize = fs + 'px'; }   // the longer the name, the smaller (gradually)
   const over = () => h.scrollWidth > h.clientWidth + 1 || h.getBoundingClientRect().height > fs * 1.15 * lines + 2;
   while (over() && fs > 14) { fs -= 2; h.style.fontSize = fs + 'px'; }
 }
