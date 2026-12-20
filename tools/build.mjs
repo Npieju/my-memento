@@ -74,6 +74,7 @@ for (const r of rows) {
   if (!meta) { missing.push(name); }
   const o = { id: code, en: EN_FIX[code] || meta?.name.common, flag, name, capital, currency, languages, region, note };
   if (meta) {
+    if (mainVerts[code]?.length) { const P = mainVerts[code].map(proj); o.mb = [Math.min(...P.map(q => q[0])), Math.min(...P.map(q => q[1])), Math.max(...P.map(q => q[0])), Math.max(...P.map(q => q[1]))].map(v => +v.toFixed(1)); }   // bbox of the main landmass (zoom window)
     const cur = CUR_OVERRIDE[code] || Object.keys(meta.currencies || {})[0];
     if (cur) { o.cur = cur; curSymbols[cur] = symOf(cur); if (usd.rates[cur] == null) console.warn('no rate for', cur, name); }
     if (natives[code]) o.nat = natives[code]; else console.warn('no native name', code, name);

@@ -101,13 +101,14 @@ function bboxOf(el, id) {
   if (!bb) { const r = el.getBBox(); bb = { x: r.x, y: r.y, w: r.width, h: r.height }; bboxCache.set(id, bb); }
   return bb;
 }
+// the target's main landmass (overseas territories like French Guiana must not stretch the window)
+function targetBox(geo) { return geo.mb ? { x: geo.mb[0], y: geo.mb[1], w: Math.max(2, geo.mb[2] - geo.mb[0]), h: Math.max(2, geo.mb[3] - geo.mb[1]) } : { x: geo.x - 2, y: geo.y - 2, w: 4, h: 4 }; }
 function drawZoom() {
   const geo = zoomGeo, z = $('#map-zoom');
   if (!geo || !z) return;
   const box = z.getBoundingClientRect();
   const asp = box.width > 20 && box.height > 20 ? box.width / box.height : 1.6;
-  const own = z.querySelector(`path[data-id="${geo.id}"]`);
-  const ob = own ? bboxOf(own, geo.id) : { x: geo.x - 2, y: geo.y - 2, w: 4, h: 4 };
+  const ob = targetBox(geo);
   // bounds: the country + the nearest outline point of every neighbour
   let x0 = ob.x, y0 = ob.y, x1 = ob.x + ob.w, y1 = ob.y + ob.h;
   const nbs = (geo.nb || []).map(([id, nx, ny]) => ({ c: defaultById.get(id), nx, ny })).filter(n => n.c);
@@ -134,8 +135,7 @@ function drawNeighbours(z, geo, nbs, vis, upp, boxH) {          // upp = user un
   const baseFs = Math.min(20, Math.max(10, boxH * .07)), baseFw = Math.min(38, Math.max(18, boxH * .14));
   const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'nbr');
   if (!vget('nbr').show) g.classList.add('off');
-  const own = z.querySelector(`path[data-id="${geo.id}"]`);
-  const ob = own ? bboxOf(own, geo.id) : { x: geo.x - 2, y: geo.y - 2, w: 4, h: 4 };
+  const ob = targetBox(geo);
   const c0 = { x: ob.x + ob.w / 2, y: ob.y + ob.h / 2 };            // bearings are measured from the target's centre
   const anchors = nbs.map(n => ({ ...n, a: anchorFor(n, vis, z) })).filter(n => n.a)
     .sort((p, q) => Math.hypot(p.a.x - c0.x, p.a.y - c0.y) - Math.hypot(q.a.x - c0.x, q.a.y - c0.y));
