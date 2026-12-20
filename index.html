@@ -21,6 +21,8 @@
     <div class="spacer"></div>
     <button id="reveal" class="reveal" hidden>答えを見る <span class="lbl-x">（タップ / Space）</span></button>
     <div class="pos" id="pos"></div>
+    <span id="study-title" hidden></span>
+    <button class="icon" id="btn-study" title="学習：カードセットを回す (L)">📚<kbd class="k">L</kbd></button>
     <button class="icon" id="btn-view" title="表示設定（見ながら調整）(V)">🎨<kbd class="k">V</kbd></button>
     <button class="icon" id="btn-settings" title="データ・設定 (O)">⚙<kbd class="k">O</kbd></button>
   </header>
@@ -50,6 +52,12 @@
       <figure class="map zoom panel" data-panel="zoom" data-label="周辺を拡大"><svg id="map-zoom" aria-label="周辺拡大"></svg><figcaption>周辺を拡大 <kbd class="k">Z</kbd></figcaption></figure>
     </section>
     <div id="toast" hidden></div>
+    <div class="swipe-hint l">✓ 暗記済み</div><div class="swipe-hint r">↺ 未記憶に戻す</div>
+    <div id="studydone" hidden>
+      <div class="big">🎉</div>
+      <p id="studydone-msg"></p>
+      <div class="row"><button type="button" id="sd-again" class="primary">もう一度</button><button type="button" id="sd-end">終了</button></div>
+    </div>
     <div id="empty" hidden>
       <div class="big">🎉</div>
       <p id="empty-msg"></p>
@@ -58,6 +66,14 @@
   </main>
 
   <div id="progress"><div id="progress-bar"></div></div>
+
+  <footer id="studybar" hidden>
+    <button id="sb-known" class="mark known" title="暗記済みにする（左フリック / ←）"><span>← <span class="lbl-x">暗記</span>済み</span></button>
+    <div id="sb-info"></div>
+    <button id="sb-again" class="mark unknown" title="未記憶に戻す（右フリック / →）">未記憶 →</button>
+    <button id="sb-undo" class="icon" title="1つ戻す (U)">↶</button>
+    <button id="sb-end" class="icon" title="学習を終了 (Esc)">✕</button>
+  </footer>
 
   <footer id="controls">
     <div class="group">
@@ -105,6 +121,13 @@
   <footer><span class="muted">主要情報＝大きく強調　情報＝標準　副情報＝小さく控えめ。同じ区分の項目は同じ見た目になり、長い文字は枠に収まるよう自動で縮みます。</span><button type="button" id="btn-reset-view">初期化</button></footer>
 </aside>
 
+<dialog id="studydlg">
+  <div class="dlg-head"><h2>📚 カードセットを選ぶ</h2><button type="button" id="studydlg-close" class="icon" title="閉じる (Esc)">✕</button></div>
+  <p class="muted">カードは最初、答えを隠した状態で出ます。タップで答えを表示し、<b>左にフリック＝暗記済み</b>、<b>右にフリック＝未記憶に戻す</b>。（PCは ← / → キー）隠す項目は 🎨 パネルで変えられます。</p>
+  <div class="row"><label class="chk2"><input type="checkbox" id="st-unk" checked> 未記憶のカードだけ</label><label class="chk2"><input type="checkbox" id="st-shuf" checked> シャッフル</label></div>
+  <div id="study-sets" class="study-sets"></div>
+</dialog>
+
 <dialog id="dlg">
   <form method="dialog">
     <div class="dlg-head"><h2>データと設定</h2><button type="button" id="dlg-close" class="icon" title="閉じる (Esc)">✕</button></div>
@@ -129,7 +152,7 @@
     <section>
       <h3>キーボード</h3>
       <p class="muted keys">
-        <kbd>←</kbd><kbd>→</kbd> 前／次　<kbd>Space</kbd> 次へ（クイズ中は答え表示）　<kbd>K</kbd> 覚えた→次へ／戻す　<kbd>P</kbd> オートプレイ　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> すべて／未記憶／記憶済み　<kbd>R</kbd> 地域切替　<kbd>I</kbd> 間隔切替　<kbd>Q</kbd> クイズ　<kbd>S</kbd> シャッフル　<kbd>M</kbd> 世界地図の最小化　<kbd>Z</kbd> 拡大図の最小化　<kbd>G</kbd> 国旗の最小化　<kbd>F</kbd> 全画面　<kbd>H</kbd> 操作バー表示切替　<kbd>O</kbd> データ設定　<kbd>V</kbd> 表示設定（見ながら調整）</p>
+        <kbd>←</kbd><kbd>→</kbd> 前／次　<kbd>Space</kbd> 次へ（クイズ中は答え表示）　<kbd>K</kbd> 覚えた→次へ／戻す　<kbd>P</kbd> オートプレイ　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> すべて／未記憶／記憶済み　<kbd>R</kbd> 地域切替　<kbd>I</kbd> 間隔切替　<kbd>Q</kbd> クイズ　<kbd>S</kbd> シャッフル　<kbd>M</kbd> 世界地図の最小化　<kbd>Z</kbd> 拡大図の最小化　<kbd>G</kbd> 国旗の最小化　<kbd>F</kbd> 全画面　<kbd>H</kbd> 操作バー表示切替　<kbd>O</kbd> データ設定　<kbd>V</kbd> 表示設定（見ながら調整）　<kbd>L</kbd> 学習（カードセット）。学習中は <kbd>Space</kbd> 答え表示、<kbd>←</kbd> 暗記済み、<kbd>→</kbd> 未記憶に戻す、<kbd>U</kbd> 1つ戻す、<kbd>Esc</kbd> 終了</p>
       <p class="muted">各パネルの右上の「–」でも最小化できます（状態は保存されます）。</p>
     </section>
     <div class="row end"><button value="close" class="primary">閉じる</button></div>

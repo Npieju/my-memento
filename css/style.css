@@ -271,3 +271,33 @@ dialog kbd{background:#0007;border:1px solid var(--line);border-bottom-width:2px
 .nbr.off{display:none}
 .nbr-lead{stroke:#fff;stroke-opacity:.6;stroke-width:1;vector-effect:non-scaling-stroke;stroke-dasharray:3 2}
 .nbr-dot{fill:#fff;stroke:#0d1526;stroke-width:1;vector-effect:non-scaling-stroke}
+
+/* ---------- study session (flash-card deck with swipe) ---------- */
+#study-title{color:var(--accent);font-weight:700;font-size:.95rem}
+body.study #status-seg,body.study label.sel:has(#region),body.study .pos{display:none}
+body.study #controls{display:none}
+#studybar{display:flex;align-items:center;gap:10px;padding:8px 16px 12px;flex:none}
+#studybar[hidden]{display:none}
+#studybar #sb-info{flex:1;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums;font-size:.9rem;line-height:1.4}
+#studybar .mark{padding:.65em 1.1em;font-weight:700}
+body.study #stage{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+body.study #stage.dragging{cursor:grabbing}
+.swipe-hint{position:absolute;top:10px;z-index:7;padding:.35em .9em;border-radius:99px;font-weight:800;opacity:0;pointer-events:none}
+.swipe-hint.l{left:12px;background:#46c37b;color:#052515}
+.swipe-hint.r{right:12px;background:var(--accent);color:#2a1a00}
+body:not(.study) .swipe-hint{display:none}
+#studydone{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);z-index:8;text-align:center;font-size:1.1rem}
+#studydone[hidden]{display:none}#studydone .big{font-size:4rem}
+.study-sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px;margin-top:10px}
+.study-sets button{flex-direction:column;align-items:flex-start;gap:.15em;padding:.6em .8em;text-align:left}
+.study-sets button small{color:var(--muted);font-weight:400}
+.study-sets button.cur{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.study-sets button:disabled{opacity:.4;cursor:not-allowed}
+label.chk2{display:flex;gap:.5em;align-items:center;cursor:pointer;color:var(--text);font-size:.9rem}
+@media (max-width:520px){
+  #studybar{gap:6px;padding:6px 8px calc(8px*var(--sp,1))}
+  #studybar .mark{padding:.55em .6em;font-size:.85rem}
+  #studybar #sb-info{font-size:.75rem}
+  #study-title{font-size:.8rem}
+  #studybar .lbl-x{display:none}
+}

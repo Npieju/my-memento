@@ -47,7 +47,8 @@ function buildIndex() {
   known = new Set([...known].filter(n => byName.has(n)));
 }
 const inRegion = c => state.region === 'all' || c.region === state.region;
-const matches = c => inRegion(c) && (state.status === 'all' || (state.status === 'known') === known.has(c.name));
+let study = null;       // active study session (see below)
+const matches = c => !!study || inRegion(c) && (state.status === 'all' || (state.status === 'known') === known.has(c.name));
 const visible = () => order.filter(n => matches(byName.get(n)));
 
 function step(dir) {
@@ -294,7 +295,7 @@ function render() {
   showOnMap(c);
   revealed = false; applyQuiz();
   const i = vis.indexOf(cur) + 1;
-  $('#pos').textContent = `${i} / ${vis.length}`;
+  $('#pos').textContent = study ? `残り ${study.deck.length}` : `${i} / ${vis.length}`;
   updateCounts();
   fitName();          // after ALL texts are in place, so the first card is fitted too
   saveState();
@@ -357,10 +358,11 @@ function applyBlind() {
   }
 }
 function applyQuiz() {
-  document.body.classList.toggle('quiz', state.quiz);
-  document.body.classList.toggle('hidden-answer', state.quiz && !revealed);
+  const blindOn = state.quiz || !!study;                 // a study session always starts each card blinded
+  document.body.classList.toggle('quiz', blindOn);
+  document.body.classList.toggle('hidden-answer', blindOn && !revealed);
   document.documentElement.style.setProperty('--rv', state.revealAt);
-  $('#reveal').hidden = !(state.quiz && !revealed);
+  $('#reveal').hidden = !(blindOn && !revealed);
   $('#btn-quiz').classList.toggle('on', state.quiz);
 }
 function reveal() { revealed = true; applyQuiz(); }
@@ -595,6 +597,138 @@ function toggleViewPanel(force) {
   p.hidden = !open; if (open) { buildViewOpts(); } $('#btn-view').classList.toggle('on', open);
 }
 
+/* ---------- study session: choose a set, blind -> tap to reveal -> flick left (memorized) / right (back to unmemorized) ---------- */
+const STUDY_ALL = '__all__';
+function openStudyDialog() {
+  if (study) return;
+  stopAuto();
+  const o = LS.get('studyOpts', { unk: true, shuf: true });
+  $('#st-unk').checked = o.unk; $('#st-shuf').checked = o.shuf;
+  const box = $('#study-sets'); box.innerHTML = '';
+  const regions = [...new Set(countries.map(c => c.region).filter(Boolean))];
+  const sets = [[STUDY_ALL, 'すべての国', countries], ...regions.map(r => [r, r, countries.filter(c => c.region === r)])];
+  for (const [key, label, list] of sets) {
+    const unk = list.filter(c => !known.has(c.name)).length;
+    const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = '<b></b><small></small>'; b.querySelector('b').textContent = label;
+    b.querySelector('small').textContent = `未記憶 ${unk} / 全 ${list.length}`;
+    if ((state.region === 'all' ? STUDY_ALL : state.region) === key) b.classList.add('cur');   // preselect the current filter
+    b.onclick = () => { LS.set('studyOpts', { unk: $('#st-unk').checked, shuf: $('#st-shuf').checked }); $('#studydlg').close(); startStudy(key, label); };
+    box.append(b);
+  }
+  $('#studydlg').showModal();
+}
+function startStudy(key, label) {
+  const unkOnly = $('#st-unk').checked, shuf = $('#st-shuf').checked;
+  let list = countries.filter(c => key === STUDY_ALL || c.region === key);
+  if (unkOnly) list = list.filter(c => !known.has(c.name));
+  if (!list.length) { toast('このセットに未記憶のカードはありません'); return; }
+  let deck = list.map(c => c.name);
+  if (shuf) deck = shuffled(deck);
+  study = { label, key, unkOnly, shuf, deck, total: deck.length, done: 0, again: 0, history: [] };
+  document.body.classList.add('study');
+  $('#studybar').hidden = false; $('#study-title').hidden = false; $('#study-title').textContent = '📚 ' + label;
+  $('#studydone').hidden = true;
+  studyShow();
+}
+function studyShow() {
+  if (!study.deck.length) { studyFinish(); return; }
+  cur = study.deck[0];
+  render();                                   // blinded card (hidden-answer comes from applyQuiz)
+  $('#sb-info').innerHTML = `残り ${study.deck.length}　暗記 ${study.done}/${study.total}`;
+  fitName();
+}
+function studyAnswer(memorized) {
+  if (!study || !study.deck.length) return;
+  const name = study.deck.shift();
+  study.history.push({ name, memorized, wasKnown: known.has(name), pos: 0 });
+  if (memorized) { known.add(name); study.done++; }
+  else { known.delete(name); study.again++; study.deck.splice(Math.min(study.deck.length, 4), 0, name); }   // comes back a few cards later
+  saveKnown(); updateCounts();
+  studyShow();
+}
+function studyUndo() {
+  if (!study || !study.history.length) return;
+  const h = study.history.pop();
+  if (h.memorized) { study.done--; } else { study.again--; const i = study.deck.indexOf(h.name); if (i >= 0) study.deck.splice(i, 1); }
+  h.wasKnown ? known.add(h.name) : known.delete(h.name); saveKnown(); updateCounts();
+  study.deck.unshift(h.name);
+  $('#studydone').hidden = true; studyShow();
+}
+function studyFinish() {
+  $('#studydone-msg').textContent = `${study.label}：${study.done} 枚を暗記しました（未記憶に戻した回数 ${study.again}）`;
+  $('#studydone').hidden = false; $('#sb-info').textContent = '完了';
+}
+function endStudy() {
+  if (!study) return;
+  study = null; document.body.classList.remove('study');
+  $('#studybar').hidden = true; $('#study-title').hidden = true; $('#studydone').hidden = true;
+  const st = $('#stage'); st.style.transform = ''; st.style.opacity = '';
+  ensureCurrent(); render();
+}
+function studyKey(k, e) {
+  if (k === 'escape') { if (!$('#viewpanel').hidden) return false; endStudy(); return true; }
+  if (!$('#studydone').hidden) { if (k === 'enter' || k === ' ') { e.preventDefault(); $('#sd-again').click(); return true; } return false; }
+  if (k === ' ' || k === 'enter') { e.preventDefault(); if (!revealed) reveal(); return true; }
+  if (k === 'arrowleft') { e.preventDefault(); revealed ? flick(-1) : reveal(); return true; }
+  if (k === 'arrowright') { e.preventDefault(); revealed ? flick(1) : reveal(); return true; }
+  if (k === 'u') { studyUndo(); return true; }
+  return false;
+}
+// animate the card off-screen, then apply the answer. dir -1 = left (memorized), +1 = right (back to unmemorized)
+function flick(dir) {
+  const st = $('#stage');
+  st.style.transition = 'transform .22s ease-in, opacity .22s';
+  st.style.transform = `translateX(${dir * innerWidth}px) rotate(${dir * 12}deg)`; st.style.opacity = '0';
+  setTimeout(() => {
+    st.style.transition = 'none'; st.style.transform = ''; st.style.opacity = '0';
+    studyAnswer(dir < 0);
+    requestAnimationFrame(() => { st.style.transition = 'opacity .18s'; st.style.opacity = ''; });
+    setHints(0);
+  }, 230);
+}
+function setHints(dx) {
+  const t = Math.max(80, innerWidth * .22);
+  $('.swipe-hint.l').style.opacity = dx < 0 ? Math.min(1, -dx / t) : 0;
+  $('.swipe-hint.r').style.opacity = dx > 0 ? Math.min(1, dx / t) : 0;
+}
+function initStudy() {
+  $('#btn-study').onclick = openStudyDialog;
+  $('#studydlg-close').onclick = () => $('#studydlg').close();
+  $('#studydlg').addEventListener('click', e => { if (e.target === $('#studydlg')) $('#studydlg').close(); });
+  $('#sb-known').onclick = () => { if (!revealed) reveal(); else flick(-1); };
+  $('#sb-again').onclick = () => { if (!revealed) reveal(); else flick(1); };
+  $('#sb-undo').onclick = studyUndo; $('#sb-end').onclick = endStudy;
+  $('#sd-end').onclick = endStudy;
+  $('#sd-again').onclick = () => { const s0 = study; endStudy(); $('#st-unk').checked = s0.unkOnly; $('#st-shuf').checked = s0.shuf; startStudy(s0.key, s0.label); };
+  // gestures on the card (touch + mouse)
+  const st = $('#stage'); let g = null;
+  st.addEventListener('pointerdown', e => {
+    if (!study || e.button > 0 || e.target.closest('button,select,input')) return;
+    g = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, moved: false };
+  });
+  st.addEventListener('pointermove', e => {
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.moved && (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2)) { g.moved = true; st.setPointerCapture(e.pointerId); st.classList.add('dragging'); st.style.transition = 'none'; }
+    if (!g.moved) return;
+    g.dx = dx;
+    if (revealed) { st.style.transform = `translateX(${dx}px) rotate(${dx * .02}deg)`; setHints(dx); }
+    else st.style.transform = `translateX(${dx * .15}px)`;        // before the reveal the card only wobbles
+  });
+  const end = e => {
+    if (!g || e.pointerId !== g.id) return;
+    const { dx, moved, t } = g; g = null; st.classList.remove('dragging');
+    const v = Math.abs(dx) / Math.max(1, performance.now() - t);
+    if (!moved) { if (!revealed && !$('#studydone').offsetParent) reveal(); return; }        // a tap
+    const commit = revealed && (Math.abs(dx) > Math.max(80, innerWidth * .22) || (v > .5 && Math.abs(dx) > 40));
+    if (commit) { flick(dx < 0 ? -1 : 1); return; }
+    st.style.transition = 'transform .2s'; st.style.transform = ''; setHints(0);
+    if (!revealed && Math.abs(dx) > 40) reveal();                                             // a flick before the reveal shows the answer
+  };
+  st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
+}
+
 /* ---------- minimizable panels ---------- */
 function applyMin() {
   for (const el of document.querySelectorAll('.panel')) {
@@ -650,7 +784,8 @@ function init() {
   addEventListener('resize', fitName);
   let zt; new ResizeObserver(() => { cancelAnimationFrame(zt); zt = requestAnimationFrame(drawZoom); }).observe($('#map-zoom').parentElement);
   $('#reveal').onclick = reveal;
-  $('#stage').addEventListener('click', e => { if (state.quiz && !revealed && !e.target.closest('button')) reveal(); });
+  $('#stage').addEventListener('click', e => { if (!study && state.quiz && !revealed && !e.target.closest('button')) reveal(); });
+  initStudy();
   $('#btn-show-all').onclick = () => { state.region = 'all'; $('#region').value = 'all'; setStatus('all'); };
   $('#region').onchange = e => setRegion(e.target.value);
   $('#interval').onchange = e => setIntervalSec(+e.target.value);
@@ -687,8 +822,9 @@ function init() {
   $('#btn-reset-progress').onclick = () => { known.clear(); saveKnown(); ensureCurrent(); render(); refreshInfo(); };
 
   addEventListener('keydown', e => {
-    if (dlg.open || e.target.matches('select,input') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (dlg.open || $('#studydlg').open || e.target.matches('select,input') || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (study) { if (studyKey(k, e)) return; }
     if (k === 'arrowright') next();
     else if (k === 'arrowleft') prev();
     else if (k === ' ') { e.preventDefault(); (state.quiz && !revealed) ? reveal() : next(); }
@@ -707,6 +843,7 @@ function init() {
     else if (k === 'z') toggleMin('zoom');
     else if (k === 'g') toggleMin('flag');
     else if (k === 'o') openSettings();
+    else if (k === 'l') openStudyDialog();
     else if (k === 'v') toggleViewPanel();
     else if (k === 'escape') toggleViewPanel(false);
   });
