@@ -96,6 +96,26 @@ function showOnMap(c) {
   pin(z, geo.x, geo.y, Math.max(3, zw * .03));
 }
 
+/* ---------- flag preloading ---------- */
+const flagCache = new Map();   // keeps decoded images referenced so the browser doesn't evict them
+const flagSrc = c => { const code = flagToCode(c.flag) || c.id; return code ? `flags/${code.toLowerCase()}.svg` : null; };
+function preload(src) {
+  if (!src || flagCache.has(src)) return;
+  const im = new Image(); im.decoding = 'async'; im.src = src; flagCache.set(src, im);
+  im.decode && im.decode().catch(() => {});
+}
+function preloadAround() {
+  // the next few cards (and one back) right away ...
+  let n = cur;
+  for (let i = 0; i < 6; i++) { n = stepFrom(n); if (!n) break; preload(flagSrc(byName.get(n))); }
+  const p = step(-1); if (p) preload(flagSrc(byName.get(p)));
+}
+function preloadAllWhenIdle() {  // ... and everything else when the browser is idle (~2MB in total)
+  const rest = countries.map(flagSrc).filter(Boolean);
+  const pump = () => { for (let i = 0; i < 8 && rest.length; i++) preload(rest.shift()); if (rest.length) (window.requestIdleCallback || setTimeout)(pump); };
+  (window.requestIdleCallback || setTimeout)(pump);
+}
+
 /* ---------- render ---------- */
 function setText(sel, v) { $(sel).textContent = v || ''; }
 // text in （…） / (…) is an annotation: render it smaller
@@ -123,7 +143,7 @@ function render() {
   box.classList.remove('noimg');
   img.onerror = () => box.classList.add('noimg');
   img.alt = c.name + 'の国旗';
-  img.src = code ? `flags/${code.toLowerCase()}.svg` : '';
+  img.src = flagSrc(c) || '';
   if (!code) box.classList.add('noimg');
   setText('#flag-emoji', c.flag);
   $('#name').replaceChildren(...c.name.split(/(?<=・)/).flatMap((t, i) => i ? [document.createElement('wbr'), t] : [t]));  // allow a line break after ・
@@ -142,6 +162,7 @@ function render() {
   $('#pos').textContent = `${i} / ${vis.length}`;
   updateCounts();
   saveState();
+  preloadAround();
 }
 function fitName() {
   const h = $('#name'), n = [...h.textContent].length;
@@ -313,6 +334,7 @@ function init() {
   $('#interval').value = String(state.interval);
   $('#btn-shuffle').classList.toggle('on', state.shuffle);
   ensureCurrent(); render(); refreshInfo();
+  preloadAllWhenIdle();
 
   $('#btn-next').onclick = () => { next(); };
   $('#btn-prev').onclick = () => { prev(); };
