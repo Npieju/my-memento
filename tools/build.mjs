@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { geoNaturalEarth1, geoPath } from 'd3-geo';
+import { geoNaturalEarth1, geoPath, geoArea } from 'd3-geo';
 import { feature } from 'topojson-client';
 
 const require = createRequire(import.meta.url);
@@ -35,6 +35,8 @@ const gp = geoPath(proj).digits ? geoPath(proj).digits(1) : geoPath(proj);
 
 const byNum = new Map(world.map(c => [c.ccn3, c]));
 const fc = feature(topo, topo.objects.countries);
+const mainVerts = {};       // cca2 -> outline of the largest polygon (overseas territories such as French Guiana are ignored when measuring neighbours)
+const mainPolygon = g => { if (g.type !== 'MultiPolygon') return g; let best = null, ba = -1; for (const c of g.coordinates) { const a = geoArea({ type: 'Polygon', coordinates: c }); if (a > ba) { ba = a; best = c; } } return { type: 'Polygon', coordinates: best }; };
 const verts = {};           // cca2 -> [[lon,lat],...] outline vertices (for neighbour search)
 const flatCoords = g => { const out = []; const walk = a => typeof a[0] === 'number' ? out.push(a) : a.forEach(walk); walk(g.coordinates); return out; };
 const shapes = {};          // cca2 -> path d
@@ -43,7 +45,7 @@ for (const f of fc.features) {
   const c = byNum.get(String(f.id).padStart(3, '0'));
   const d = gp(f);
   if (!d) continue;
-  if (c) { shapes[c.cca2] = d; verts[c.cca2] = flatCoords(f.geometry); } else unknownShapes.push(d);
+  if (c) { shapes[c.cca2] = d; verts[c.cca2] = flatCoords(f.geometry); mainVerts[c.cca2] = flatCoords(mainPolygon(f.geometry)); } else unknownShapes.push(d);
 }
 
 // economy: GDP per capita (World Bank, latest non-empty value; downloaded once into data/) + industries
@@ -96,12 +98,13 @@ const pts = {};
 for (const c of countries) {
   const meta = world.find(w => w.cca2 === c.id);
   const v = verts[c.id] && verts[c.id].length ? verts[c.id] : [[meta.latlng[1], meta.latlng[0]]];
-  pts[c.id] = { ll: v, xyz: v.map(vec) };
+  const mv = mainVerts[c.id] && mainVerts[c.id].length ? mainVerts[c.id] : v;
+  pts[c.id] = { ll: v, xyz: v.map(vec), mainXyz: mv.map(vec) };
 }
 const landBorders = Object.fromEntries(countries.map(c => { const m = world.find(w => w.cca2 === c.id); return [c.id, new Set((m.borders || []).map(b => world.find(w => w.cca3 === b)?.cca2))]; }));
-const nearest = (A, B) => {            // closest pair of vertices -> [km, index in B]
+const nearest = (A, B) => {            // closest pair (A's main landmass, any part of B) -> [km, index in B]
   let best = -2, bj = 0;
-  for (const a of A.xyz) for (let j = 0; j < B.xyz.length; j++) { const b = B.xyz[j], d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; if (d > best) { best = d; bj = j; } }
+  for (const a of A.mainXyz) for (let j = 0; j < B.xyz.length; j++) { const b = B.xyz[j], d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; if (d > best) { best = d; bj = j; } }
   return [Math.acos(Math.min(1, best)) * 6371, bj];
 };
 for (const a of countries) {
@@ -112,6 +115,8 @@ for (const a of countries) {
     const q = proj(pts[b.id].ll[j]);
     all.push({ id: b.id, land: landBorders[a.id].has(b.id), km, x: +q[0].toFixed(1), y: +q[1].toFixed(1) });
   }
+  all.sort((p, q) => (q.land - p.land) || (p.km - q.km));
+  for (const n of all) if (n.land && n.km > 100) n.land = false;   // 'land border' only through a territory far from the mainland (e.g. French Guiana): ignore
   all.sort((p, q) => (q.land - p.land) || (p.km - q.km));
   const lands = all.filter(n => n.land).length;
   const sea = lands >= 3 ? 150 : lands === 0 ? 900 : 400;              // well-connected countries: only land borders (+ very close sea neighbours)

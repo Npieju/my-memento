@@ -125,6 +125,8 @@ function drawZoom() {
   z.setAttribute('viewBox', `${x.toFixed(1)} ${y.toFixed(1)} ${zw.toFixed(1)} ${zh.toFixed(1)}`);
   pin(z, geo.x, geo.y, Math.max(3, zw * .03 * Math.min(1, 160 / Math.max(zw, 160) * 3)));
   z.querySelectorAll('.nbr').forEach(e => e.remove());
+  z.querySelectorAll('.land.nb').forEach(e => e.classList.remove('nb'));
+  for (const n of nbs) z.querySelector(`path[data-id="${n.c.id}"]`)?.classList.add('nb');   // neighbours get a slightly lighter fill
   if (box.height < 60) return;
   drawNeighbours(z, geo, nbs, { x, y, w: zw, h: zh }, zh / box.height, box.height);
 }
@@ -132,20 +134,31 @@ function drawNeighbours(z, geo, nbs, vis, upp, boxH) {          // upp = user un
   const baseFs = Math.min(20, Math.max(10, boxH * .07)), baseFw = Math.min(38, Math.max(18, boxH * .14));
   const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'nbr');
   if (!vget('nbr').show) g.classList.add('off');
-  const anchors = nbs.map(n => ({ ...n, a: anchorFor(n, vis, z) })).filter(n => n.a);
+  const own = z.querySelector(`path[data-id="${geo.id}"]`);
+  const ob = own ? bboxOf(own, geo.id) : { x: geo.x - 2, y: geo.y - 2, w: 4, h: 4 };
+  const c0 = { x: ob.x + ob.w / 2, y: ob.y + ob.h / 2 };            // bearings are measured from the target's centre
+  const anchors = nbs.map(n => ({ ...n, a: anchorFor(n, vis, z) })).filter(n => n.a)
+    .sort((p, q) => Math.hypot(p.a.x - c0.x, p.a.y - c0.y) - Math.hypot(q.a.x - c0.x, q.a.y - c0.y));
   let result = [];
-  // shrink the labels step by step until every neighbour fits; no neighbour is dropped just because the screen is small
+  // Each label slides only along the ray from the target through its country, so compass directions stay true
+  // (Poland never ends up west of Germany). Labels shrink step by step until every neighbour fits.
   for (const scale of [1, .85, .72, .6, .5]) {
     const fs = baseFs * scale * upp, fw = baseFw * scale * upp, fh = fw * .75, m = fs * .3;
-    const placed = [{ x: geo.x - fw / 2, y: geo.y - fh / 2 - fs * .6, w: fw, h: fh + fs * 1.6 }];   // keep the target's pin clear
+    const placed = [{ x: ob.x - m, y: ob.y - m, w: ob.w + 2 * m, h: ob.h + 2 * m }];   // never cover the target itself
     const out = []; let all = true;
     for (const n of anchors) {
       const tw = [...n.c.name].length * fs * 1.02, w = Math.max(fw, tw), h = fh + fs * .3 + fs * 1.15;
+      let dx = n.a.x - c0.x, dy = n.a.y - c0.y; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+      if (len < 1e-3) { dx = 0; dy = -1; }
+      const rectAt = s => ({ x: c0.x + dx * s - w / 2, y: c0.y + dy * s - h / 2, w, h });
+      const inside = r => r.x >= vis.x + m && r.y >= vis.y + m && r.x + r.w <= vis.x + vis.w - m && r.y + r.h <= vis.y + vis.h - m;
+      const step = h * .5, spots = [];
+      for (let k = 0; k <= 40; k++) spots.push(len + k * step);            // anchor first, then further out along the ray
+      for (let k = 1; k <= 12; k++) spots.push(len - k * step);            // or closer in
       let spot = null;
-      const clampX = v => Math.min(vis.x + vis.w - w - m, Math.max(vis.x + m, v)), clampY = v => Math.min(vis.y + vis.h - h - m, Math.max(vis.y + m, v));
-      for (const [dx, dy] of [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -2], [0, 2], [-2, 0], [2, 0]]) {
-        const r = { x: clampX(n.a.x - w / 2 + dx * w * 1.05), y: clampY(n.a.y - h / 2 + dy * h * 1.05), w, h };
-        if (!placed.some(p => rectsHit(r, p, m))) { spot = r; break; }
+      for (const sv of spots) { if (sv < 0) continue; const r = rectAt(sv); if (inside(r) && !placed.some(p => rectsHit(r, p, m))) { spot = r; break; } }
+      if (!spot) {   // the ray leaves the window before there is room: take the farthest in-window point on the ray
+        for (let sv = len; sv > 0; sv -= step * .5) { const r = rectAt(sv); if (inside(r) && !placed.some(p => rectsHit(r, p, m))) { spot = r; break; } }
       }
       if (!spot) { all = false; if (scale > .5) break; continue; }
       placed.push(spot); out.push({ n, spot, fs, fw, fh, a: n.a });
