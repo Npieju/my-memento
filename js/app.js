@@ -98,6 +98,15 @@ function showOnMap(c) {
 
 /* ---------- render ---------- */
 function setText(sel, v) { $(sel).textContent = v || ''; }
+// text in （…） / (…) is an annotation: render it smaller
+function setRich(sel, v) {
+  const el = $(sel); el.textContent = '';
+  for (const part of (v || '').split(/([（(][^）)]*[）)])/)) {
+    if (!part) continue;
+    if (/^[（(]/.test(part)) { const sp = document.createElement('span'); sp.className = 'anno'; sp.textContent = part; el.append(sp); }
+    else el.append(part);
+  }
+}
 function render() {
   const c = cur && byName.get(cur);
   const vis = visible();
@@ -121,8 +130,8 @@ function render() {
   fitName();
   setText('#region-chip', c.region);
   $('#region-chip').hidden = !c.region;
-  setText('#f-capital', c.capital); setText('#f-currency', c.currency);
-  setText('#f-languages', c.languages); setText('#f-note', c.note);
+  setRich('#f-capital', c.capital); setRich('#f-currency', c.currency);
+  setRich('#f-languages', c.languages); setText('#f-note', c.note);
   for (const f of document.querySelectorAll('.fact')) f.hidden = !f.querySelector('dd').textContent;
   const k = known.has(c.name);
   document.body.classList.toggle('is-known', k);

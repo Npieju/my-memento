@@ -59,6 +59,8 @@ dd{margin:0;font-weight:700;line-height:1.3;overflow-wrap:anywhere;min-width:0}
 .fact[data-k=capital] dd{font-size:calc(var(--u)*3.4);color:var(--accent)}
 .fact[data-k=languages] dd,.fact[data-k=currency] dd{font-size:calc(var(--u)*2.2)}
 .fact.note dd{font-size:calc(var(--u)*1.8);font-weight:500;color:#cfe0ff}
+.anno{white-space:nowrap;font-size:.55em;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:.15em}
+.fact[data-k=capital] .anno{color:#c9a15a}
 .fact.min dd{display:none}
 .fact>.min-btn{top:50%;right:0;transform:translateY(-50%)}
 
