@@ -63,7 +63,10 @@ dd{margin:0;font-weight:700;line-height:1.3;overflow-wrap:anywhere;min-width:0}
 .fact.note dd{font-size:calc(var(--u)*1.7);font-weight:500;color:#cfe0ff}
 .anno{white-space:nowrap;font-size:.55em;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:.15em}
 .fact[data-k=capital] .anno{color:#c9a15a}
-.fact.min dd{display:none}
+.rate{margin-top:.2em;font-size:calc(var(--u)*1.5);font-weight:600;color:#d7e3ff;font-variant-numeric:tabular-nums}
+.rate:empty{display:none}
+.rate .anno{margin-left:.4em}
+.fact.min dd,.fact.min .rate{display:none}
 .fact.min{padding-bottom:calc(var(--u)*.6)}
 .fact>.min-btn{top:calc(var(--u)*.5);right:0}
 
@@ -98,7 +101,7 @@ body.maps-min{--u:min(1.35vw,2.4vh)}
 body.maps-min .hero{align-self:center}
 
 /* ---------- quiz ---------- */
-body.hidden-answer #name,body.hidden-answer .region-chip,body.hidden-answer .fact dd{filter:blur(14px);user-select:none}
+body.hidden-answer #name,body.hidden-answer .region-chip,body.hidden-answer .fact dd,body.hidden-answer .rate{filter:blur(14px);user-select:none}
 .reveal{display:none;position:absolute;right:var(--gap);bottom:calc(var(--gap) + 3em);z-index:3;background:var(--panel2);border-style:dashed;color:var(--text);flex:none}
 body.hidden-answer .reveal{display:block}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);z-index:3;text-align:center}
@@ -160,6 +163,7 @@ dialog kbd{background:#0007;border:1px solid var(--line);border-bottom-width:2px
   .fact[data-k=capital] dd{font-size:clamp(1.5rem,6.5vw,3rem)}
   .fact[data-k=languages] dd,.fact[data-k=currency] dd{font-size:clamp(1rem,3.6vw,1.7rem)}
   .fact[data-k=gdp] dd,.fact[data-k=industries] dd,.fact.note dd{font-size:clamp(.85rem,3vw,1.3rem)}
+  .rate{font-size:clamp(.85rem,3vw,1.2rem)}
   dt{font-size:.72rem}
   .map-col{flex:none;flex-direction:row;height:clamp(180px,34vw,400px)}
   .map{aspect-ratio:auto}

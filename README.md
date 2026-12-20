@@ -34,3 +34,6 @@ cd tools && npm install && node build.mjs
 
 `js/data.js`（国データ・世界地図パス）と `flags/*.svg`（国旗）が再生成されます。
 地図: Natural Earth（world-atlas 110m）、国旗: flag-icons（MIT）。1人当たりGDP: World Bank（NY.GDP.PCAP.CD、各国の最新値。`data/gdp_per_capita_wb.json`）、主要産業: `data/economy.csv`。
+
+## 為替レート
+通貨欄の「1 USD ≈ …」は、ページを開いたときに [open.er-api.com](https://open.er-api.com/)（無料・キー不要）から最新レートを取得して表示します（6時間キャッシュ）。取得できないときは、ビルド時に埋め込んだスナップショット（`data/usd_rates.json`）を使います。スナップショットを更新するには `cd tools && node fetch-rates.mjs && node build.mjs`。

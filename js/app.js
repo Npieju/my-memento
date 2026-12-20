@@ -96,6 +96,29 @@ function showOnMap(c) {
   pin(z, geo.x, geo.y, Math.max(3, zw * .03));
 }
 
+/* ---------- exchange rates (USD base) ---------- */
+let rates = window.USD_RATES.rates, ratesTime = window.USD_RATES.updated;   // snapshot baked in at build time
+const RATE_URL = 'https://open.er-api.com/v6/latest/USD';
+async function refreshRates() {
+  const cached = LS.get('rates', null);
+  if (cached && Date.now() - cached.fetched < 6 * 3600e3) { rates = cached.rates; ratesTime = cached.updated; return; }
+  try {
+    const r = await (await fetch(RATE_URL)).json();
+    if (r.result !== 'success') throw 0;
+    rates = r.rates; ratesTime = r.time_last_update_unix;
+    LS.set('rates', { fetched: Date.now(), updated: ratesTime, rates });
+  } catch { /* offline: keep the snapshot */ }
+}
+function rateText(c) {
+  const cur = c.cur || (defaultById.get(c.id) || {}).cur;
+  if (!cur) return '';
+  if (cur === 'USD') return '米ドルを使用';
+  const v = rates[cur]; if (v == null) return '';
+  const d = new Date(ratesTime * 1000);
+  const f = v >= 1000 ? 0 : v >= 100 ? 1 : v >= 1 ? 2 : 4;
+  return `1 USD ≈ ${v.toLocaleString('en-US', { maximumFractionDigits: f, minimumFractionDigits: f })} ${cur}（${d.getMonth() + 1}/${d.getDate()}時点）`;
+}
+
 /* ---------- flag preloading ---------- */
 const flagCache = new Map();   // keeps decoded images referenced so the browser doesn't evict them
 const flagSrc = c => { const code = flagToCode(c.flag) || c.id; return code ? `flags/${code.toLowerCase()}.svg` : null; };
@@ -156,6 +179,7 @@ function render() {
   const gdp = c.gdp ?? eco.gdp, yr = c.gdp != null ? c.gdpYear : eco.gdpYear;
   setRich('#f-gdp', gdp != null ? `US$ ${Number(gdp).toLocaleString('en-US')}${yr ? `（${yr}年）` : ''}` : '');
   setRich('#f-industries', c.industries ?? eco.industries);
+  setRich('#f-rate', rateText(c));
   for (const f of document.querySelectorAll('.fact')) f.hidden = !f.querySelector('dd').textContent;
   const k = known.has(c.name);
   document.body.classList.toggle('is-known', k);
@@ -344,6 +368,7 @@ function init() {
   $('#btn-shuffle').classList.toggle('on', state.shuffle);
   ensureCurrent(); render(); refreshInfo();
   preloadAllWhenIdle();
+  refreshRates().then(() => { const c = byName.get(cur); if (c) setRich('#f-rate', rateText(c)); });
 
   $('#btn-next').onclick = () => { next(); };
   $('#btn-prev').onclick = () => { prev(); };
