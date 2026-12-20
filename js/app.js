@@ -208,13 +208,13 @@ function fitNameOnly() {
   h.classList.toggle('nowrap', n <= 6);
   h.style.fontSize = '';
   let fs = parseFloat(getComputedStyle(h).fontSize);
-  if (n > 6) { fs *= n > 9 ? .6 : .72; h.style.fontSize = fs + 'px'; }   // long names wrap to 2 lines: keep them from crowding out the maps
+  if (n > 6) { fs *= .8; h.style.fontSize = fs + 'px'; }   // long names wrap to 2 lines: keep them from crowding out the maps
   const over = () => h.scrollWidth > h.clientWidth + 1 || h.getBoundingClientRect().height > fs * 1.15 * lines + 2;
   while (over() && fs > 14) { fs -= 2; h.style.fontSize = fs + 'px'; }
 }
 /* ---------- layout: spacing / overall size / auto-fit to the screen ---------- */
-const LAYOUT_DEFAULT = { sp: .75, zoom: 1, fit: true };
-let layout = Object.assign({}, LAYOUT_DEFAULT, LS.get('layout', {}));
+const LAYOUT_DEFAULT = { sp: .4, zoom: 1, fit: true };
+let layout = Object.assign({}, LAYOUT_DEFAULT, LS.get('layout2', {}));
 let fitting = false;
 function fitName() { fitLayout(); }
 function fitLayout() {
@@ -229,7 +229,7 @@ function fitLayout() {
   st.style.overflow = over() ? 'auto' : 'hidden';   // only scrolls as a last resort
   fitting = false;
 }
-function setLayout(patch) { layout = { ...layout, ...patch }; LS.set('layout', layout); fitLayout(); syncLayoutUI(); }
+function setLayout(patch) { layout = { ...layout, ...patch }; LS.set('layout2', layout); fitLayout(); syncLayoutUI(); }
 function syncLayoutUI() {
   $('#lo-sp').value = layout.sp; $('#lo-sp-o').textContent = Math.round(layout.sp * 100) + '%';
   $('#lo-zoom').value = layout.zoom; $('#lo-zoom-o').textContent = Math.round(layout.zoom * 100) + '%';
@@ -364,95 +364,142 @@ function refreshInfo() {
   $('#progress-info').textContent = `記憶済み ${known.size} / ${countries.length}`;
 }
 
-/* ---------- per-user view options (floating, translucent panel) ---------- */
-// [key, label, element selector, sizable, default size in "u" units (what the CSS uses), selector whose rendered font-size we report]
+/* ---------- per-user view options (floating, translucent panel) ----------
+   Importance is expressed ONLY through three shared tiers (強調 / 標準 / サブ). Every independent item is assigned to a tier,
+   so two items in the same tier always look alike; no item gets a hidden size or colour of its own.
+   Dependent items (英語名・現地表記 → 国名, 為替レート → 通貨) may instead "follow" their parent. */
+// [key, label, element selector, kind, parent+factor for dependents, selector whose rendered font-size we report]
 const VIEW_ITEMS = [
-  ['name', '国名', '#name', true, 6, '#name'],
-  ['nameEn', '　└ 英語名', '#name-en', true, 2.3, '#name-en'],
-  ['nameNative', '　└ 現地での表記', '#name-native', true, 2.1, '#name-native'],
-  ['region', '地域タグ', '#region-chip', true, 1.1, '#region-chip'],
-  ['flag', '国旗（幅）', '.flagbox', true, 27, '.flagbox'],
-  ['capital', '首都', '.fact[data-k=capital]', true, 3.4, '.fact[data-k=capital] dd'],
-  ['currency', '通貨', '.fact[data-k=currency]', true, 2.2, '.fact[data-k=currency] dd'],
-  ['rate', '　└ 為替レート', '#f-rate', true, 1.5, '#f-rate'],
-  ['gdp', '1人当たりGDP', '.fact[data-k=gdp]', true, 1.7, '.fact[data-k=gdp] dd'],
-  ['languages', '公用語', '.fact[data-k=languages]', true, 2.2, '.fact[data-k=languages] dd'],
-  ['industries', '主要産業', '.fact[data-k=industries]', true, 1.7, '.fact[data-k=industries] dd'],
-  ['note', 'ポイント', '.fact[data-k=note]', true, 1.7, '.fact[data-k=note] dd'],
-  ['world', '世界地図', '.map.main', false],
-  ['zoom', '周辺の拡大図', '.map.zoom', false],
+  ['name', '国名', '#name', 'text', null, '#name'],
+  ['nameEn', '　└ 英語名', '#name-en', 'text', ['name', .42], '#name-en'],
+  ['nameNative', '　└ 現地での表記', '#name-native', 'text', ['name', .37], '#name-native'],
+  ['region', '地域タグ', '#region-chip', 'text', null, '#region-chip'],
+  ['flag', '国旗（幅）', '.flagbox', 'flag', null, '.flagbox'],
+  ['capital', '首都', '.fact[data-k=capital]', 'text', null, '.fact[data-k=capital] dd'],
+  ['currency', '通貨', '.fact[data-k=currency]', 'text', null, '.fact[data-k=currency] dd'],
+  ['rate', '　└ 為替レート', '#f-rate', 'text', ['currency', .68], '#f-rate'],
+  ['gdp', '1人当たりGDP', '.fact[data-k=gdp]', 'text', null, '.fact[data-k=gdp] dd'],
+  ['languages', '公用語', '.fact[data-k=languages]', 'text', null, '.fact[data-k=languages] dd'],
+  ['industries', '主要産業', '.fact[data-k=industries]', 'text', null, '.fact[data-k=industries] dd'],
+  ['note', 'ポイント', '.fact[data-k=note]', 'text', null, '.fact[data-k=note] dd'],
+  ['world', '世界地図', '.map.main', 'toggle'],
+  ['zoom', '周辺の拡大図', '.map.zoom', 'toggle'],
 ];
-const ROLE_FACTOR = { em: 1.5, normal: 1, sub: .7 };
 const ITEM = Object.fromEntries(VIEW_ITEMS.map(i => [i[0], i]));
-let view = LS.get('view', {});            // { key: { show, size (multiplier of the default), role } }
-const vget = k => Object.assign({ show: true, size: 1, role: 'normal' }, view[k]);
-const vset = (k, patch) => { view[k] = { ...vget(k), ...patch }; LS.set('view', view); };
+const TIERS_DEFAULT = { em: 3.8, normal: 2.2, sub: 1.6, emColor: '#ffb84d' };   // font sizes in --u units
+const FLAG_DEFAULT = 27;
+// which tier each item sits in by default ('follow' = relative to its parent item)
+const DEFAULT_TIER = { name: 'em', capital: 'em', currency: 'normal', languages: 'normal', gdp: 'sub', industries: 'sub', note: 'sub', region: 'sub',
+  nameEn: 'follow', nameNative: 'follow', rate: 'follow' };
+const TIER_LABEL = { em: '強', normal: '標', sub: 'サ', follow: '従' };
+const TIER_TITLE = { em: '強調', normal: '標準', sub: 'サブ情報', follow: '親項目に従う（親より控えめ）' };
 
+let view = LS.get('view2', {});           // { key: { show, tier, custom } }  custom = explicit size (u) overriding the tier
+let tiers = Object.assign({}, TIERS_DEFAULT, LS.get('tiers2', {}));
+const vget = k => Object.assign({ show: true, tier: DEFAULT_TIER[k] || null, custom: null }, view[k]);
+const vset = (k, patch) => { view[k] = { ...vget(k), ...patch }; LS.set('view2', view); };
+const saveTiers = () => LS.set('tiers2', tiers);
+function fsOf(k) {                          // effective size (u) of an item
+  const v = vget(k), it = ITEM[k];
+  if (it[3] === 'flag') return v.custom ?? FLAG_DEFAULT;
+  if (v.custom != null) return v.custom;
+  if (v.tier === 'follow' && it[4]) return fsOf(it[4][0]) * it[4][1];
+  return tiers[v.tier === 'follow' ? 'sub' : v.tier] ?? tiers.sub;
+}
 function applyView() {
   const root = document.documentElement;
-  for (const [k, , sel, sizable] of VIEW_ITEMS) {
+  root.style.setProperty('--em-color', tiers.emColor);
+  for (const [k, , sel, kind] of VIEW_ITEMS) {
     const v = vget(k);
+    const role = kind === 'text' ? (v.tier === 'follow' && !ITEM[k][4] ? 'sub' : v.tier) : null;
     document.querySelectorAll(sel).forEach(e => {
       e.classList.toggle('off', !v.show);
-      e.classList.toggle('role-em', v.role === 'em');
-      e.classList.toggle('role-sub', v.role === 'sub');
+      for (const r of ['em', 'normal', 'sub', 'follow']) e.classList.toggle('role-' + r, role === r);
     });
-    if (sizable) root.style.setProperty('--s-' + k, v.size);
+    if (kind !== 'toggle') root.style.setProperty('--fs-' + k, +fsOf(k).toFixed(2));
     if (k === 'flag' || k === 'world' || k === 'zoom') document.body.classList.toggle(k + '-off', !v.show);
   }
   document.body.classList.toggle('maps-off', !vget('world').show && !vget('zoom').show);
   fitName();
-  if (!$('#viewpanel').hidden) refreshPx();
+  if (!$('#viewpanel').hidden) { refreshPx(); syncRows(); }
 }
 function renderedPx(k) {
   const it = ITEM[k], e = it[5] && document.querySelector(it[5]);
   if (!e || e.classList.contains('off') || e.offsetParent === null) return '–';
   return Math.round(k === 'flag' ? e.getBoundingClientRect().width : parseFloat(getComputedStyle(e).fontSize)) + 'px';
 }
-function refreshPx() { for (const o of document.querySelectorAll('#view-opts output[data-k]')) o.textContent = renderedPx(o.dataset.k); }
+function uPx() { const p = $('#uprobe'); return p ? p.getBoundingClientRect().width : 0; }
+function refreshPx() {
+  for (const o of document.querySelectorAll('#view-opts output[data-k]')) o.textContent = renderedPx(o.dataset.k);
+  const u = uPx();
+  for (const t of ['em', 'normal', 'sub']) { const o = $('#tier-' + t + '-o'); if (o) o.textContent = Math.round(tiers[t] * u) + 'px'; }
+}
+const rowRefs = {};
+function syncRows() {
+  for (const [k, r] of Object.entries(rowRefs)) {
+    const v = vget(k);
+    if (document.activeElement !== r.range) r.range.value = +fsOf(k).toFixed(1);
+    r.seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', v.custom == null && b.dataset.tier === v.tier));
+  }
+}
 
+// presets only re-assign tiers / visibility; the tier sizes themselves are edited separately
 const PRESETS = {
   '標準': {},
-  '国名を強調': { name: { role: 'em' } },
-  '首都を強調': { capital: { role: 'em' }, name: { role: 'sub' }, nameEn: { role: 'sub' }, nameNative: { role: 'sub' } },
-  '通貨を強調': { currency: { role: 'em' }, rate: { role: 'em' }, capital: { role: 'sub' } },
-  '経済を強調': { gdp: { role: 'em' }, industries: { role: 'em' }, currency: { role: 'em' }, languages: { role: 'sub' }, note: { role: 'sub' } },
+  '国名を強調': { capital: { tier: 'normal' } },
+  '首都を強調': { name: { tier: 'normal' } },
+  '通貨を強調': { name: { tier: 'normal' }, capital: { tier: 'normal' }, currency: { tier: 'em' } },
+  '経済を強調': { name: { tier: 'normal' }, capital: { tier: 'normal' }, currency: { tier: 'em' }, gdp: { tier: 'em' }, industries: { tier: 'em' }, languages: { tier: 'sub' } },
   'シンプル': { nameEn: { show: false }, nameNative: { show: false }, region: { show: false }, currency: { show: false }, rate: { show: false }, gdp: { show: false },
     languages: { show: false }, industries: { show: false }, note: { show: false }, zoom: { show: false } },
 };
 function applyPreset(name) {
   view = {};
-  for (const [k, p] of Object.entries(PRESETS[name])) view[k] = { show: true, size: ROLE_FACTOR[p.role || 'normal'], role: p.role || 'normal', ...(p.show === false ? { show: false } : {}) };
-  LS.set('view', view); applyView();
+  for (const [k, p] of Object.entries(PRESETS[name])) view[k] = { ...p };
+  LS.set('view2', view); buildViewOpts(); applyView();
 }
 function buildViewOpts() {
   const box = $('#view-opts'); box.innerHTML = '';
+  for (const k in rowRefs) delete rowRefs[k];
   $('#vp-presets').replaceChildren(...Object.keys(PRESETS).map(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => applyPreset(n); return b; }));
-  for (const [k, label, , sizable, base] of VIEW_ITEMS) {
+  // --- shared tiers
+  const tbox = $('#tier-opts'); tbox.innerHTML = '';
+  for (const [t, label] of [['em', '強調'], ['normal', '標準'], ['sub', 'サブ']]) {
+    const lab = document.createElement('span'); lab.textContent = label;
+    const r = document.createElement('input'); r.type = 'range'; r.min = .8; r.max = 10; r.step = .1; r.value = tiers[t];
+    const o = document.createElement('output'); o.id = `tier-${t}-o`;
+    r.oninput = () => { tiers[t] = +r.value; saveTiers(); applyView(); };
+    tbox.append(lab, r, o);
+  }
+  const cl = document.createElement('span'); cl.textContent = '強調色';
+  const c = document.createElement('input'); c.type = 'color'; c.value = tiers.emColor;
+  c.oninput = () => { tiers.emColor = c.value; saveTiers(); applyView(); };
+  tbox.append(cl, c, document.createElement('span'));
+  // --- per item
+  for (const [k, label, , kind, dep] of VIEW_ITEMS) {
     const v = vget(k);
     const l = document.createElement('label'); l.className = 'show';
     l.innerHTML = '<input type="checkbox"> <span></span>'; l.querySelector('span').textContent = label;
     const cb = l.querySelector('input'); cb.checked = v.show;
     const cells = [l];
-    if (sizable) {
+    if (kind !== 'toggle') {
       const seg = document.createElement('div'); seg.className = 'rseg';
       const range = document.createElement('input'); range.type = 'range';
-      const lo = k === 'flag' ? 8 : .8, hi = k === 'flag' ? 44 : 12;
-      range.min = lo; range.max = hi; range.step = .1; range.value = +(base * v.size).toFixed(1);
       const out = document.createElement('output'); out.dataset.k = k;
-      for (const [role, txt] of [['em', '強'], ['normal', '標'], ['sub', 'サ']]) {
-        const b = document.createElement('button'); b.type = 'button'; b.dataset.role = role; b.textContent = txt;
-        b.title = { em: '強調（大きく・強調色）', normal: '標準', sub: 'サブ情報（小さく・控えめ）' }[role];
-        b.classList.toggle('on', v.role === role);
-        b.onclick = () => {
-          vset(k, { role, size: ROLE_FACTOR[role] });
-          seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-          range.value = +(base * ROLE_FACTOR[role]).toFixed(1); applyView();
-        };
-        seg.append(b);
+      if (kind === 'flag') { range.min = 8; range.max = 44; }
+      else {
+        range.min = .8; range.max = 12;
+        for (const tier of dep ? ['follow', 'em', 'normal', 'sub'] : ['em', 'normal', 'sub']) {
+          const b = document.createElement('button'); b.type = 'button'; b.dataset.tier = tier; b.textContent = TIER_LABEL[tier]; b.title = TIER_TITLE[tier];
+          b.onclick = () => { vset(k, { tier, custom: null }); applyView(); };
+          seg.append(b);
+        }
       }
-      range.oninput = () => { vset(k, { size: +range.value / base }); applyView(); };
-      cells.push(seg, range, out);
+      range.step = .1;
+      range.oninput = () => { vset(k, { custom: +range.value }); applyView(); };
+      rowRefs[k] = { range, seg };
+      cells.push(kind === 'flag' ? Object.assign(document.createElement('span'), { className: 'na', textContent: '' }) : seg, range, out);
+      if (kind === 'flag') cells.splice(1, 1, document.createElement('span'));
     } else {
       const n = document.createElement('span'); n.className = 'na'; n.textContent = '表示／非表示のみ'; cells.push(n);
     }
@@ -460,7 +507,7 @@ function buildViewOpts() {
     cells.forEach(c => c.classList.toggle('row-off', !v.show));
     box.append(...cells);
   }
-  refreshPx();
+  syncRows(); refreshPx();
 }
 function toggleViewPanel(force) {
   const p = $('#viewpanel'); const open = force ?? p.hidden;
@@ -541,7 +588,7 @@ function init() {
     e.target.value = '';
   };
   $('#btn-default-data').onclick = () => { customData = null; LS.del('custom'); applyDataset(); $('#csv-msg').textContent = '標準データに戻しました'; };
-  $('#btn-reset-view').onclick = () => { view = {}; LS.del('view'); layout = { ...LAYOUT_DEFAULT }; LS.del('layout'); buildViewOpts(); applyView(); syncLayoutUI(); fitLayout(); };
+  $('#btn-reset-view').onclick = () => { view = {}; LS.del('view2'); tiers = { ...TIERS_DEFAULT }; LS.del('tiers2'); layout = { ...LAYOUT_DEFAULT }; LS.del('layout2'); buildViewOpts(); applyView(); syncLayoutUI(); fitLayout(); };
   $('#lo-sp').oninput = e => setLayout({ sp: +e.target.value });
   $('#lo-zoom').oninput = e => setLayout({ zoom: +e.target.value });
   $('#lo-fit').onchange = e => setLayout({ fit: e.target.checked });
