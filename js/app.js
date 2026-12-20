@@ -178,6 +178,7 @@ function render() {
   if (!code) box.classList.add('noimg');
   setText('#flag-emoji', c.flag);
   $('#name').replaceChildren(...c.name.split(/(?<=・)/).flatMap((t, i) => i ? [document.createElement('wbr'), t] : [t]));  // allow a line break after ・
+  setText('#name-en', c.en || (defaultById.get(c.id) || {}).en);
   fitName();
   setText('#region-chip', c.region);
   $('#region-chip').hidden = !c.region;
@@ -206,6 +207,7 @@ function fitName() {
   h.classList.toggle('nowrap', n <= 6);
   h.style.fontSize = '';
   let fs = parseFloat(getComputedStyle(h).fontSize);
+  if (n > 6) { fs *= n > 9 ? .6 : .72; h.style.fontSize = fs + 'px'; }   // long names wrap to 2 lines: keep them from crowding out the maps
   const over = () => h.scrollWidth > h.clientWidth + 1 || h.getBoundingClientRect().height > fs * 1.15 * lines + 2;
   while (over() && fs > 14) { fs -= 2; h.style.fontSize = fs + 'px'; }
 }
@@ -338,7 +340,7 @@ function refreshInfo() {
 
 /* ---------- per-user view options ---------- */
 const VIEW_ITEMS = [
-  ['name', '国名', '#name', true], ['region', '地域タグ', '#region-chip', true], ['flag', '国旗（大きさ）', '.flagbox', true],
+  ['name', '国名', '#name', true], ['nameEn', '　└ 英語名', '#name-en', true], ['region', '地域タグ', '#region-chip', true], ['flag', '国旗（大きさ）', '.flagbox', true],
   ['capital', '首都', '.fact[data-k=capital]', true], ['currency', '通貨', '.fact[data-k=currency]', true], ['rate', '　└ 為替レート', '#f-rate', true],
   ['gdp', '1人当たりGDP', '.fact[data-k=gdp]', true], ['languages', '公用語', '.fact[data-k=languages]', true],
   ['industries', '主要産業', '.fact[data-k=industries]', true], ['note', 'ポイント', '.fact[data-k=note]', true],
