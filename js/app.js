@@ -1,0 +1,312 @@
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('memento.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('memento.' + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem('memento.' + k); } catch {} },
+};
+
+/* ---------- data ---------- */
+const DEFAULTS = window.DEFAULT_COUNTRIES;
+const WORLD = window.WORLD_MAP;
+const defaultById = new Map(DEFAULTS.map(c => [c.id, c]));
+const flagToCode = e => {
+  const cps = [...(e || '')].map(c => c.codePointAt(0));
+  if (cps.length !== 2 || cps.some(c => c < 0x1F1E6 || c > 0x1F1FF)) return null;
+  return cps.map(c => String.fromCharCode(c - 0x1F1E6 + 65)).join('');
+};
+
+let customData = LS.get('custom', null);          // null = built-in data
+let countries = customData || DEFAULTS;
+let known = new Set(LS.get('known', []));         // keyed by country name
+let state = Object.assign({
+  status: 'all', region: 'all', quiz: false, shuffle: false, interval: 8, order: null, current: null,
+}, LS.get('state', {}));
+
+let order = [];       // names, in play order
+let byName = new Map();
+let cur = null;       // current country name
+let revealed = false;
+let auto = false, timer = null, revealTimer = null;
+
+const saveState = () => LS.set('state', { status: state.status, region: state.region, quiz: state.quiz,
+  shuffle: state.shuffle, interval: state.interval, order, current: cur });
+const saveKnown = () => LS.set('known', [...known]);
+
+/* ---------- deck ---------- */
+function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function buildIndex() {
+  byName = new Map(countries.map(c => [c.name, c]));
+  const names = countries.map(c => c.name);
+  const saved = state.order;
+  if (state.shuffle && Array.isArray(saved) && saved.length === names.length && names.every(n => saved.includes(n))) order = saved;
+  else order = state.shuffle ? shuffled(names) : names;
+  known = new Set([...known].filter(n => byName.has(n)));
+}
+const inRegion = c => state.region === 'all' || c.region === state.region;
+const matches = c => inRegion(c) && (state.status === 'all' || (state.status === 'known') === known.has(c.name));
+const visible = () => order.filter(n => matches(byName.get(n)));
+
+function step(dir) {
+  const n = order.length; if (!n) return null;
+  let i = Math.max(0, order.indexOf(cur));
+  for (let k = 0; k < n; k++) {
+    i = (i + dir + n) % n;
+    if (matches(byName.get(order[i]))) return order[i];
+  }
+  return null;
+}
+
+/* ---------- map ---------- */
+function buildMaps() {
+  const land = Object.entries(WORLD.shapes).map(([id, d]) => `<path class="land" data-id="${id}" d="${d}"/>`).join('')
+    + WORLD.other.map(d => `<path class="land" d="${d}"/>`).join('');
+  for (const id of ['#map-world', '#map-zoom']) {
+    const svg = $(id);
+    svg.setAttribute('viewBox', `0 0 ${WORLD.w} ${WORLD.h}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    svg.innerHTML = `<path class="sea" d="${WORLD.outline}"/>${land}<g class="pin"></g>`;
+  }
+  $('#map-world').setAttribute('preserveAspectRatio', 'xMidYMid meet');
+}
+function pin(svg, x, y, r) {
+  const g = svg.querySelector('.pin');
+  g.innerHTML = `<circle class="pin-ring" cx="${x}" cy="${y}" r="${r}"/><circle class="pin-dot" cx="${x}" cy="${y}" r="${r * .38}"/>`;
+}
+function showOnMap(c) {
+  const geo = c && defaultById.get(flagToCode(c.flag) || c.id);
+  for (const s of document.querySelectorAll('.map svg')) {
+    s.querySelectorAll('.hl').forEach(e => e.classList.remove('hl'));
+    s.querySelector('.pin').innerHTML = '';
+  }
+  document.querySelectorAll('.map').forEach(m => m.style.visibility = geo && geo.x != null ? '' : 'hidden');
+  if (!geo || geo.x == null) return;
+  document.querySelectorAll(`.map path[data-id="${geo.id}"]`).forEach(e => e.classList.add('hl'));
+  pin($('#map-world'), geo.x, geo.y, 12);
+  // zoom: window size follows the country's size
+  const zw = Math.min(520, Math.max(110, Math.sqrt(geo.area || 1000) / 40 * 3.4));
+  const zh = zw * .625;
+  const x = Math.min(WORLD.w - zw, Math.max(0, geo.x - zw / 2));
+  const y = Math.min(WORLD.h - zh, Math.max(0, geo.y - zh / 2));
+  const z = $('#map-zoom');
+  z.setAttribute('viewBox', `${x.toFixed(1)} ${y.toFixed(1)} ${zw.toFixed(1)} ${zh.toFixed(1)}`);
+  pin(z, geo.x, geo.y, Math.max(3, zw * .03));
+}
+
+/* ---------- render ---------- */
+function setText(sel, v) { $(sel).textContent = v || ''; }
+function render() {
+  const c = cur && byName.get(cur);
+  const vis = visible();
+  $('#empty').hidden = !!c && matches(c);
+  if (!c || !matches(c)) {
+    stopAuto();
+    $('#empty-msg').textContent = !countries.length ? 'データがありません' :
+      state.status === 'unknown' ? '未記憶の国はもうありません。全部覚えました！' :
+      state.status === 'known' ? '記憶済みの国はまだありません' : '該当する国がありません';
+    updateCounts(); return;
+  }
+  const code = flagToCode(c.flag) || c.id;
+  const box = $('.flagbox'), img = $('#flag-img');
+  box.classList.remove('noimg');
+  img.onerror = () => box.classList.add('noimg');
+  img.alt = c.name + 'の国旗';
+  img.src = code ? `flags/${code.toLowerCase()}.svg` : '';
+  if (!code) box.classList.add('noimg');
+  setText('#flag-emoji', c.flag);
+  setText('#name', c.name);
+  { const n = [...c.name].length; $('#name').dataset.len = n <= 4 ? 's' : n <= 6 ? 'm' : n <= 9 ? 'l' : 'xl'; }
+  setText('#region-chip', c.region);
+  $('#region-chip').hidden = !c.region;
+  setText('#f-capital', c.capital); setText('#f-currency', c.currency);
+  setText('#f-languages', c.languages); setText('#f-note', c.note);
+  for (const f of document.querySelectorAll('.fact')) f.hidden = !f.querySelector('dd').textContent;
+  const k = known.has(c.name);
+  document.body.classList.toggle('is-known', k);
+  const sb = $('#state-badge'); sb.textContent = k ? '✓ 記憶済み' : ''; sb.classList.toggle('known', k);
+  showOnMap(c);
+  revealed = false; applyQuiz();
+  const i = vis.indexOf(cur) + 1;
+  $('#pos').textContent = `${i} / ${vis.length}`;
+  updateCounts();
+  saveState();
+}
+function updateCounts() {
+  const base = countries.filter(inRegion);
+  $('#n-all').textContent = base.length;
+  $('#n-known').textContent = base.filter(c => known.has(c.name)).length;
+  $('#n-unknown').textContent = base.filter(c => !known.has(c.name)).length;
+  document.querySelectorAll('#status-seg button').forEach(b => b.classList.toggle('on', b.dataset.status === state.status));
+}
+function applyQuiz() {
+  document.body.classList.toggle('quiz', state.quiz);
+  document.body.classList.toggle('hidden-answer', state.quiz && !revealed);
+  $('#reveal').hidden = !(state.quiz && !revealed);
+  $('#btn-quiz').classList.toggle('on', state.quiz);
+}
+function reveal() { revealed = true; applyQuiz(); }
+
+/* ---------- navigation ---------- */
+function go(name) { cur = name; render(); if (auto) schedule(); }
+function next() { const n = step(1); if (n) go(n); else render(); }
+function prev() { const n = step(-1); if (n) go(n); else render(); }
+function ensureCurrent() {
+  if (cur && byName.has(cur) && matches(byName.get(cur))) return;
+  const keep = cur; if (!byName.has(cur)) cur = order[0];
+  const n = matches(byName.get(cur)) ? cur : step(1);
+  cur = n || keep;
+}
+
+/* ---------- autoplay ---------- */
+function schedule() {
+  clearTimeout(timer); clearTimeout(revealTimer);
+  const bar = $('#progress-bar');
+  bar.classList.remove('run'); void bar.offsetWidth;
+  if (!auto) return;
+  const ms = state.interval * 1000;
+  bar.style.setProperty('--dur', state.interval + 's'); bar.classList.add('run');
+  if (state.quiz) revealTimer = setTimeout(reveal, ms * .5);
+  timer = setTimeout(next, ms);
+}
+function startAuto() {
+  if (state.status !== 'unknown') { state.status = 'unknown'; }
+  ensureCurrent();
+  auto = true; document.body.classList.add('autoplaying'); window.__wake && window.__wake();
+  $('#btn-auto').textContent = '■ 停止'; $('#btn-auto').classList.add('on');
+  render(); schedule();
+}
+function stopAuto() {
+  auto = false; document.body.classList.remove('autoplaying', 'idle');
+  clearTimeout(timer); clearTimeout(revealTimer);
+  $('#progress-bar').classList.remove('run');
+  $('#btn-auto').textContent = '▶ 未記憶をオートプレイ'; $('#btn-auto').classList.remove('on');
+}
+const toggleAuto = () => auto ? stopAuto() : startAuto();
+
+/* ---------- actions ---------- */
+function toggleKnown() {
+  if (!cur) return;
+  known.has(cur) ? known.delete(cur) : known.add(cur);
+  saveKnown();
+  const c = byName.get(cur);
+  if (!matches(c)) { const n = stepFrom(cur); cur = n || cur; }
+  render(); if (auto) schedule();
+}
+function stepFrom(name) { // next visible after `name` even if `name` no longer matches
+  const n = order.length; let i = order.indexOf(name);
+  for (let k = 0; k < n; k++) { i = (i + 1) % n; if (matches(byName.get(order[i]))) return order[i]; }
+  return null;
+}
+function setStatus(s) { state.status = s; ensureCurrent(); render(); if (auto) schedule(); }
+function setRegion(r) { state.region = r; ensureCurrent(); render(); if (auto) schedule(); }
+function setShuffle(on, reshuffle) {
+  state.shuffle = on;
+  if (on) order = shuffled(order); else order = countries.map(c => c.name);
+  $('#btn-shuffle').classList.toggle('on', on);
+  ensureCurrent(); render();
+}
+function fillRegions() {
+  const sel = $('#region');
+  const regs = [...new Set(countries.map(c => c.region).filter(Boolean))];
+  sel.innerHTML = '<option value="all">全地域</option>' + regs.map(r => `<option>${r}</option>`).join('');
+  if (!regs.includes(state.region)) state.region = 'all';
+  sel.value = state.region;
+}
+function toggleFull() {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  } catch {}
+}
+
+/* ---------- CSV import ---------- */
+function parseCSV(t) {
+  t = t.replace(/^\uFEFF/, '');
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+function importCSV(text) {
+  const rows = parseCSV(text); rows.shift();
+  const list = rows.map(r => r.map(s => (s || '').trim())).filter(r => r[1])
+    .map(([flag, name, capital, currency, languages, region, note]) => ({ id: flagToCode(flag) || '', flag, name, capital, currency, languages, region, note }));
+  if (!list.length) throw new Error('読み込める行がありませんでした（1行目は見出し行として無視されます）');
+  customData = list; LS.set('custom', list); applyDataset();
+  return list.length;
+}
+function applyDataset() {
+  countries = customData || DEFAULTS;
+  state.order = null; cur = null;
+  buildIndex(); fillRegions(); ensureCurrent(); render(); refreshInfo();
+}
+function refreshInfo() {
+  $('#dataset-info').textContent = `現在のデータ: ${customData ? 'CSVから読み込み' : '標準データ（世界の国々）'} / ${countries.length}件`;
+  $('#progress-info').textContent = `記憶済み ${known.size} / ${countries.length}`;
+}
+
+/* ---------- wiring ---------- */
+function init() {
+  buildMaps();
+  buildIndex(); fillRegions();
+  cur = state.current && byName.has(state.current) ? state.current : order[0];
+  $('#interval').value = String(state.interval);
+  $('#btn-shuffle').classList.toggle('on', state.shuffle);
+  ensureCurrent(); render(); refreshInfo();
+
+  $('#btn-next').onclick = () => { next(); };
+  $('#btn-prev').onclick = () => { prev(); };
+  $('#btn-known').onclick = $('#btn-unknown').onclick = toggleKnown;
+  $('#btn-auto').onclick = toggleAuto;
+  $('#btn-quiz').onclick = () => { state.quiz = !state.quiz; revealed = false; applyQuiz(); saveState(); if (auto) schedule(); };
+  $('#btn-shuffle').onclick = () => setShuffle(!state.shuffle);
+  $('#btn-full').onclick = toggleFull;
+  $('#reveal').onclick = reveal;
+  $('#stage').addEventListener('click', e => { if (state.quiz && !revealed && !e.target.closest('button')) reveal(); });
+  $('#btn-show-all').onclick = () => { state.region = 'all'; $('#region').value = 'all'; setStatus('all'); };
+  $('#region').onchange = e => setRegion(e.target.value);
+  $('#interval').onchange = e => { state.interval = +e.target.value; saveState(); if (auto) schedule(); };
+  document.querySelectorAll('#status-seg button').forEach(b => b.onclick = () => setStatus(b.dataset.status));
+
+  const dlg = $('#dlg');
+  $('#btn-settings').onclick = () => { refreshInfo(); $('#csv-msg').textContent = ''; dlg.showModal(); };
+  $('#csv-file').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const m = $('#csv-msg'); m.classList.remove('err');
+    try { m.textContent = `${importCSV(await f.text())}件を読み込みました`; }
+    catch (err) { m.textContent = err.message; m.classList.add('err'); }
+    e.target.value = '';
+  };
+  $('#btn-default-data').onclick = () => { customData = null; LS.del('custom'); applyDataset(); $('#csv-msg').textContent = '標準データに戻しました'; };
+  $('#btn-reset-progress').onclick = () => { known.clear(); saveKnown(); ensureCurrent(); render(); refreshInfo(); };
+
+  addEventListener('keydown', e => {
+    if (dlg.open || e.target.matches('select,input') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'arrowright') next();
+    else if (k === 'arrowleft') prev();
+    else if (k === ' ') { e.preventDefault(); (state.quiz && !revealed) ? reveal() : next(); }
+    else if (k === 'k') toggleKnown();
+    else if (k === 'p') toggleAuto();
+    else if (k === 'q') $('#btn-quiz').click();
+    else if (k === 's') $('#btn-shuffle').click();
+    else if (k === 'f') toggleFull();
+    else if (k === 'h') document.body.classList.toggle('controls-off');
+  });
+  // auto-hide the bars while a slideshow is running
+  let idleT;
+  const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); if (auto) idleT = setTimeout(() => document.body.classList.add('idle'), 3000); };
+  ['mousemove', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, wake, { passive: true }));
+  window.__wake = wake;
+}
+init();
+})();
