@@ -90,82 +90,93 @@ function showOnMap(c) {
   drawZoom();
 }
 
-/* ---------- zoom map: view window + neighbouring countries (name + flag) ---------- */
+/* ---------- zoom map: view window + neighbouring countries (name + flag) ----------
+   The neighbour set is fixed per country (build time: land borders + close sea neighbours), so it never depends on the screen size.
+   The window is derived from the country and its neighbours (their nearest outline points), then widened to the panel's aspect ratio. */
 let zoomGeo = null;
 const bboxCache = new Map();
 const rectsHit = (a, b, pad = 0) => a.x < b.x + b.w + pad && a.x + a.w + pad > b.x && a.y < b.y + b.h + pad && a.y + a.h + pad > b.y;
+function bboxOf(el, id) {
+  let bb = bboxCache.get(id);
+  if (!bb) { const r = el.getBBox(); bb = { x: r.x, y: r.y, w: r.width, h: r.height }; bboxCache.set(id, bb); }
+  return bb;
+}
 function drawZoom() {
   const geo = zoomGeo, z = $('#map-zoom');
   if (!geo || !z) return;
   const box = z.getBoundingClientRect();
   const asp = box.width > 20 && box.height > 20 ? box.width / box.height : 1.6;
-  // window size follows the country's size; its aspect matches the panel so what we compute is what is on screen
-  const zhT = Math.min(300, Math.max(70, Math.sqrt(geo.area || 1000) / 40 * 3.4 * .625));
-  let zw = Math.min(WORLD.w, zhT * asp), zh = zw / asp;
+  const own = z.querySelector(`path[data-id="${geo.id}"]`);
+  const ob = own ? bboxOf(own, geo.id) : { x: geo.x - 2, y: geo.y - 2, w: 4, h: 4 };
+  // bounds: the country + the nearest outline point of every neighbour
+  let x0 = ob.x, y0 = ob.y, x1 = ob.x + ob.w, y1 = ob.y + ob.h;
+  const nbs = (geo.nb || []).map(([id, nx, ny]) => ({ c: defaultById.get(id), nx, ny })).filter(n => n.c);
+  for (const n of nbs) { x0 = Math.min(x0, n.nx); y0 = Math.min(y0, n.ny); x1 = Math.max(x1, n.nx); y1 = Math.max(y1, n.ny); }
+  let w = x1 - x0, h = y1 - y0;
+  const padX = Math.max(w * .6, 30), padY = Math.max(h * .6, 20);   // generous margins: room for the labels
+  w += padX * 2; h += padY * 2;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  // match the panel's aspect ratio without squashing: grow the shorter side
+  let zw = Math.max(w, h * asp, 80 * asp), zh = zw / asp;
+  if (zw > WORLD.w) { zw = WORLD.w; zh = zw / asp; }
   if (zh > WORLD.h) { zh = WORLD.h; zw = zh * asp; }
-  const x = Math.min(WORLD.w - zw, Math.max(0, geo.x - zw / 2)), y = Math.min(WORLD.h - zh, Math.max(0, geo.y - zh / 2));
+  const x = Math.min(WORLD.w - zw, Math.max(0, cx - zw / 2)), y = Math.min(WORLD.h - zh, Math.max(0, cy - zh / 2));
   z.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   z.setAttribute('viewBox', `${x.toFixed(1)} ${y.toFixed(1)} ${zw.toFixed(1)} ${zh.toFixed(1)}`);
-  pin(z, geo.x, geo.y, Math.max(3, zw * .03));
+  pin(z, geo.x, geo.y, Math.max(3, zw * .03 * Math.min(1, 160 / Math.max(zw, 160) * 3)));
   z.querySelectorAll('.nbr').forEach(e => e.remove());
   if (box.height < 60) return;
-  drawNeighbours(z, geo, { x, y, w: zw, h: zh }, zh / box.height);
+  drawNeighbours(z, geo, nbs, { x, y, w: zw, h: zh }, zh / box.height, box.height);
 }
-function drawNeighbours(z, geo, vis, upp) {          // upp = user units per screen pixel
-  const fs = upp * Math.min(22, Math.max(11, z.getBoundingClientRect().height * .075));
-  const fw = upp * Math.min(40, Math.max(20, z.getBoundingClientRect().height * .15)), fh = fw * .75;
-  const cands = [];
-  for (const c of DEFAULTS) {
-    if (c.id === geo.id || c.x == null) continue;
-    const el = z.querySelector(`path[data-id="${c.id}"]`);
-    let bb = null;
-    if (el) { bb = bboxCache.get(c.id); if (!bb) { const r = el.getBBox(); bb = { x: r.x, y: r.y, w: r.width, h: r.height }; bboxCache.set(c.id, bb); } }
-    const inView = bb ? rectsHit(bb, vis) : (c.x >= vis.x && c.x <= vis.x + vis.w && c.y >= vis.y && c.y <= vis.y + vis.h);
-    if (!inView) continue;
-    cands.push({ c, el, border: (geo.bd || []).includes(c.id), d: Math.hypot(c.x - geo.x, c.y - geo.y) });
-  }
-  cands.sort((a, b) => (b.border - a.border) || (a.d - b.d));
-  const picked = cands.filter((k, i) => k.border ? i < 8 : i < 6).slice(0, 8);
-  const placed = [{ x: geo.x - fw / 2, y: geo.y - fh / 2 - fs * .6, w: fw, h: fh + fs * 1.6 }];   // keep the target's pin clear
+function drawNeighbours(z, geo, nbs, vis, upp, boxH) {          // upp = user units per screen pixel
+  const baseFs = Math.min(20, Math.max(10, boxH * .07)), baseFw = Math.min(38, Math.max(18, boxH * .14));
   const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'nbr');
-  const on = vget('nbr').show; if (!on) g.classList.add('off');
-  for (const k of picked) {
-    const name = k.c.name, tw = [...name].length * fs * 1.02;
-    const w = Math.max(fw, tw), h = fh + fs * .3 + fs * 1.15;
-    if (w > vis.w * .7) continue;
-    const a = anchorFor(k, vis);
-    if (!a) continue;
-    // label box centred on the anchor, pushed inside the visible window
-    const m = fs * .3;
-    let bx = Math.min(vis.x + vis.w - w - m, Math.max(vis.x + m, a.x - w / 2)), by = Math.min(vis.y + vis.h - h - m, Math.max(vis.y + m, a.y - h / 2));
-    let ok = false;
-    for (const dy of [0, -1, 1, -2, 2]) {
-      const r = { x: bx, y: Math.min(vis.y + vis.h - h - m, Math.max(vis.y + m, by + dy * h * 1.05)), w, h };
-      if (!placed.some(p => rectsHit(r, p, fs * .3))) { bx = r.x; by = r.y; ok = true; break; }
+  if (!vget('nbr').show) g.classList.add('off');
+  const anchors = nbs.map(n => ({ ...n, a: anchorFor(n, vis, z) })).filter(n => n.a);
+  let result = [];
+  // shrink the labels step by step until every neighbour fits; no neighbour is dropped just because the screen is small
+  for (const scale of [1, .85, .72, .6, .5]) {
+    const fs = baseFs * scale * upp, fw = baseFw * scale * upp, fh = fw * .75, m = fs * .3;
+    const placed = [{ x: geo.x - fw / 2, y: geo.y - fh / 2 - fs * .6, w: fw, h: fh + fs * 1.6 }];   // keep the target's pin clear
+    const out = []; let all = true;
+    for (const n of anchors) {
+      const tw = [...n.c.name].length * fs * 1.02, w = Math.max(fw, tw), h = fh + fs * .3 + fs * 1.15;
+      let spot = null;
+      const clampX = v => Math.min(vis.x + vis.w - w - m, Math.max(vis.x + m, v)), clampY = v => Math.min(vis.y + vis.h - h - m, Math.max(vis.y + m, v));
+      for (const [dx, dy] of [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -2], [0, 2], [-2, 0], [2, 0]]) {
+        const r = { x: clampX(n.a.x - w / 2 + dx * w * 1.05), y: clampY(n.a.y - h / 2 + dy * h * 1.05), w, h };
+        if (!placed.some(p => rectsHit(r, p, m))) { spot = r; break; }
+      }
+      if (!spot) { all = false; if (scale > .5) break; continue; }
+      placed.push(spot); out.push({ n, spot, fs, fw, fh, a: n.a });
     }
-    if (!ok) continue;
-    placed.push({ x: bx, y: by, w, h });
-    const code = (flagToCode(k.c.flag) || k.c.id).toLowerCase();
-    const cx = bx + w / 2;
-    g.insertAdjacentHTML('beforeend', `<image href="flags/${code}.svg" x="${(cx - fw / 2).toFixed(2)}" y="${by.toFixed(2)}" width="${fw.toFixed(2)}" height="${fh.toFixed(2)}" preserveAspectRatio="xMidYMid slice"/>`
-      + `<rect class="nbr-frame" x="${(cx - fw / 2).toFixed(2)}" y="${by.toFixed(2)}" width="${fw.toFixed(2)}" height="${fh.toFixed(2)}"/>`
-      + `<text class="nbr-name" x="${cx.toFixed(2)}" y="${(by + fh + fs * 1.05).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" stroke-width="${(fs * .24).toFixed(2)}">${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`);
+    result = out;
+    if (all) break;
+  }
+  for (const { n, spot, fs, fw, fh, a } of result) {
+    const code = (flagToCode(n.c.flag) || n.c.id).toLowerCase(), cx = spot.x + spot.w / 2;
+    const away = Math.hypot(cx - a.x, spot.y + spot.h / 2 - a.y) > Math.max(spot.w, spot.h) * .6;   // label had to move off its country: draw a leader
+    if (away) g.insertAdjacentHTML('beforeend', `<line class="nbr-lead" x1="${a.x.toFixed(2)}" y1="${a.y.toFixed(2)}" x2="${cx.toFixed(2)}" y2="${(spot.y + fh / 2).toFixed(2)}"/><circle class="nbr-dot" cx="${a.x.toFixed(2)}" cy="${a.y.toFixed(2)}" r="${(fs * .22).toFixed(2)}"/>`);
+    g.insertAdjacentHTML('beforeend', `<image href="flags/${code}.svg" x="${(cx - fw / 2).toFixed(2)}" y="${spot.y.toFixed(2)}" width="${fw.toFixed(2)}" height="${fh.toFixed(2)}" preserveAspectRatio="xMidYMid slice"/>`
+      + `<rect class="nbr-frame" x="${(cx - fw / 2).toFixed(2)}" y="${spot.y.toFixed(2)}" width="${fw.toFixed(2)}" height="${fh.toFixed(2)}"/>`
+      + `<text class="nbr-name" x="${cx.toFixed(2)}" y="${(spot.y + fh + fs * 1.05).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" stroke-width="${(fs * .24).toFixed(2)}">${n.c.name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`);
   }
   z.insertBefore(g, z.querySelector('.pin'));
 }
-// a point inside the country's *visible* part (so the label sits on screen even when the country is huge)
-function anchorFor(k, vis) {
-  if (!k.el) return { x: k.c.x, y: k.c.y };
-  const bb = bboxCache.get(k.c.id);
+// a point inside the neighbour's *visible* part, as close as possible to the target (so the label sits on screen even for huge countries)
+function anchorFor(n, vis, z) {
+  const el = z.querySelector(`path[data-id="${n.c.id}"]`);
+  if (!el) return { x: n.nx, y: n.ny };                       // no outline (tiny country): use its point
+  const bb = bboxOf(el, n.c.id);
   const x0 = Math.max(bb.x, vis.x), y0 = Math.max(bb.y, vis.y), x1 = Math.min(bb.x + bb.w, vis.x + vis.w), y1 = Math.min(bb.y + bb.h, vis.y + vis.h);
-  if (x1 <= x0 || y1 <= y0) return null;
-  let best = null, bestScore = -1;
-  const N = 10;
+  if (x1 <= x0 || y1 <= y0) return { x: Math.min(vis.x + vis.w, Math.max(vis.x, n.nx)), y: Math.min(vis.y + vis.h, Math.max(vis.y, n.ny)) };
+  let best = null, bestD = Infinity;
+  const N = 16;
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const px = x0 + (x1 - x0) * (i + .5) / N, py = y0 + (y1 - y0) * (j + .5) / N;
-    if (!k.el.isPointInFill(new DOMPoint(px, py))) continue;
-    const sc = Math.min(px - x0, x1 - px, py - y0, y1 - py);   // most interior point of the visible part
-    if (sc > bestScore) { bestScore = sc; best = { x: px, y: py }; }
+    if (!el.isPointInFill(new DOMPoint(px, py))) continue;
+    const d = Math.hypot(px - n.nx, py - n.ny);
+    if (d < bestD) { bestD = d; best = { x: px, y: py }; }
   }
   return best || { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
 }

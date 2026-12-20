@@ -40,7 +40,7 @@ kbd.k{font:600 .72em/1 ui-monospace,Menlo,Consolas,monospace;background:#0006;bo
 .pos{color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* ---------- stage: hero (flag + facts) on top, maps fill the rest ---------- */
-#stage{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(clamp(90px,17vh,220px),1fr);gap:var(--gap);padding:calc(4px*var(--sp,1)) var(--gap) var(--gap);position:relative;overflow:hidden}
+#stage{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(clamp(130px,max(32vh,19.2vw),520px),1fr);gap:var(--gap);padding:calc(4px*var(--sp,1)) var(--gap) var(--gap);position:relative;overflow:hidden}
 .hero{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"flag title" "flag facts";column-gap:calc(var(--gap)*2);row-gap:calc(var(--u)*1.2*var(--sp,1));align-items:start;min-width:0}
 .flagbox{grid-area:flag;width:clamp(110px,calc(var(--u)*var(--fs-flag)),560px);aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:var(--panel);box-shadow:0 10px 40px #0008,0 0 0 1px #ffffff18;display:grid;place-items:center;position:relative}
 .flagbox img{width:100%;height:100%;object-fit:cover;display:block}
@@ -202,6 +202,7 @@ dialog kbd{background:#0007;border:1px solid var(--line);border-bottom-width:2px
   #controls button{padding:.4em .6em}
   .autoplay label,#btn-full,#btn-hide{display:none}
 }
+@media (max-height:520px){#stage{grid-template-rows:auto minmax(96px,1fr)}}
 /* short screens (phone sideways etc.): squeeze the chrome into single thin rows */
 @media (max-height:520px){
   .brand,.pos{display:none}
@@ -232,3 +233,5 @@ dialog kbd{background:#0007;border:1px solid var(--line);border-bottom-width:2px
 .nbr-name{fill:#fff;stroke:#0d1526;paint-order:stroke;stroke-linejoin:round;font-weight:600;pointer-events:none}
 .nbr-frame{fill:none;stroke:#fff;stroke-opacity:.7;stroke-width:1;vector-effect:non-scaling-stroke}
 .nbr.off{display:none}
+.nbr-lead{stroke:#fff;stroke-opacity:.6;stroke-width:1;vector-effect:non-scaling-stroke;stroke-dasharray:3 2}
+.nbr-dot{fill:#fff;stroke:#0d1526;stroke-width:1;vector-effect:non-scaling-stroke}

@@ -35,13 +35,15 @@ const gp = geoPath(proj).digits ? geoPath(proj).digits(1) : geoPath(proj);
 
 const byNum = new Map(world.map(c => [c.ccn3, c]));
 const fc = feature(topo, topo.objects.countries);
+const verts = {};           // cca2 -> [[lon,lat],...] outline vertices (for neighbour search)
+const flatCoords = g => { const out = []; const walk = a => typeof a[0] === 'number' ? out.push(a) : a.forEach(walk); walk(g.coordinates); return out; };
 const shapes = {};          // cca2 -> path d
 const unknownShapes = [];   // polygons not mapped to any cca2 (drawn as plain land)
 for (const f of fc.features) {
   const c = byNum.get(String(f.id).padStart(3, '0'));
   const d = gp(f);
   if (!d) continue;
-  if (c) shapes[c.cca2] = d; else unknownShapes.push(d);
+  if (c) { shapes[c.cca2] = d; verts[c.cca2] = flatCoords(f.geometry); } else unknownShapes.push(d);
 }
 
 // economy: GDP per capita (World Bank, latest non-empty value; downloaded once into data/) + industries
@@ -73,7 +75,6 @@ for (const r of rows) {
     const cur = CUR_OVERRIDE[code] || Object.keys(meta.currencies || {})[0];
     if (cur) { o.cur = cur; curSymbols[cur] = symOf(cur); if (usd.rates[cur] == null) console.warn('no rate for', cur, name); }
     if (natives[code]) o.nat = natives[code]; else console.warn('no native name', code, name);
-    const bd = (meta.borders || []).map(b => world.find(w => w.cca3 === b)?.cca2).filter(Boolean); if (bd.length) o.bd = bd;   // neighbours by land border
     const g = gdpWb[meta.cca3]; if (g) { o.gdp = g[0]; o.gdpYear = +g[1]; }
     if (industries[code]) o.industries = industries[code]; else console.warn('no industries', code, name);
     const [lat, lng] = meta.latlng;
@@ -87,6 +88,37 @@ for (const r of rows) {
   countries.push(o);
 }
 console.log('countries', countries.length, 'no-meta', missing, 'no-shape', countries.filter(c => !shapes[c.id]).map(c => c.name).join(','));
+
+// neighbours: land borders + anything within 400 km (sea neighbours such as UK-France, Japan-Korea).
+// For each neighbour we also keep the point of its outline that is closest to this country (projected), so the zoom window can include it.
+const vec = ([lo, la]) => { const a = lo * Math.PI / 180, b = la * Math.PI / 180; return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)]; };
+const pts = {};
+for (const c of countries) {
+  const meta = world.find(w => w.cca2 === c.id);
+  const v = verts[c.id] && verts[c.id].length ? verts[c.id] : [[meta.latlng[1], meta.latlng[0]]];
+  pts[c.id] = { ll: v, xyz: v.map(vec) };
+}
+const landBorders = Object.fromEntries(countries.map(c => { const m = world.find(w => w.cca2 === c.id); return [c.id, new Set((m.borders || []).map(b => world.find(w => w.cca3 === b)?.cca2))]; }));
+const nearest = (A, B) => {            // closest pair of vertices -> [km, index in B]
+  let best = -2, bj = 0;
+  for (const a of A.xyz) for (let j = 0; j < B.xyz.length; j++) { const b = B.xyz[j], d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; if (d > best) { best = d; bj = j; } }
+  return [Math.acos(Math.min(1, best)) * 6371, bj];
+};
+for (const a of countries) {
+  const all = [];
+  for (const b of countries) {
+    if (a.id === b.id) continue;
+    const [km, j] = nearest(pts[a.id], pts[b.id]);
+    const q = proj(pts[b.id].ll[j]);
+    all.push({ id: b.id, land: landBorders[a.id].has(b.id), km, x: +q[0].toFixed(1), y: +q[1].toFixed(1) });
+  }
+  all.sort((p, q) => (q.land - p.land) || (p.km - q.km));
+  const lands = all.filter(n => n.land).length;
+  const sea = lands >= 3 ? 150 : lands === 0 ? 900 : 400;              // well-connected countries: only land borders (+ very close sea neighbours)
+  let list = all.filter(n => n.land || n.km <= sea);
+  if (!list.length) list = all.filter(n => n.km <= 1500).slice(0, 3);   // remote islands: the nearest few
+  if (list.length) a.nb = list.slice(0, 12).map(n => [n.id, n.x, n.y]);
+}
 
 // default order: alphabetical by English name
 const collator = new Intl.Collator('en');
