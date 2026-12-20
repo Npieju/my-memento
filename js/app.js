@@ -336,6 +336,45 @@ function refreshInfo() {
   $('#progress-info').textContent = `記憶済み ${known.size} / ${countries.length}`;
 }
 
+/* ---------- per-user view options ---------- */
+const VIEW_ITEMS = [
+  ['name', '国名', '#name', true], ['region', '地域タグ', '#region-chip', true], ['flag', '国旗（大きさ）', '.flagbox', true],
+  ['capital', '首都', '.fact[data-k=capital]', true], ['currency', '通貨', '.fact[data-k=currency]', true], ['rate', '　└ 為替レート', '#f-rate', true],
+  ['gdp', '1人当たりGDP', '.fact[data-k=gdp]', true], ['languages', '公用語', '.fact[data-k=languages]', true],
+  ['industries', '主要産業', '.fact[data-k=industries]', true], ['note', 'ポイント', '.fact[data-k=note]', true],
+  ['world', '世界地図', '.map.main', false], ['zoom', '周辺の拡大図', '.map.zoom', false],
+];
+let view = LS.get('view', {});            // { key: { show: bool, size: number } }
+const vget = k => Object.assign({ show: true, size: 1 }, view[k]);
+function applyView() {
+  const root = document.documentElement;
+  for (const [k, , sel, sizable] of VIEW_ITEMS) {
+    const v = vget(k);
+    document.querySelectorAll(sel).forEach(e => e.classList.toggle('off', !v.show));
+    if (sizable) root.style.setProperty('--s-' + k, v.size);
+    if (k === 'flag' || k === 'world' || k === 'zoom') document.body.classList.toggle(k + '-off', !v.show);
+  }
+  document.body.classList.toggle('maps-off', !vget('world').show && !vget('zoom').show);
+  fitName();
+}
+function buildViewOpts() {
+  const box = $('#view-opts'); box.innerHTML = '';
+  for (const [k, label, , sizable] of VIEW_ITEMS) {
+    const v = vget(k);
+    const l = document.createElement('label'); l.className = 'show';
+    l.innerHTML = '<input type="checkbox"> <span></span>'; l.querySelector('span').textContent = label;
+    const cb = l.querySelector('input'); cb.checked = v.show;
+    cb.onchange = () => { view[k] = { ...vget(k), show: cb.checked }; LS.set('view', view); applyView(); };
+    box.append(l);
+    if (sizable) {
+      const r = document.createElement('input'); r.type = 'range'; r.min = .5; r.max = 2.5; r.step = .1; r.value = v.size;
+      const o = document.createElement('output'); o.textContent = Math.round(v.size * 100) + '%';
+      r.oninput = () => { o.textContent = Math.round(r.value * 100) + '%'; view[k] = { ...vget(k), size: +r.value }; LS.set('view', view); applyView(); };
+      box.append(r, o);
+    } else { const n = document.createElement('span'); n.className = 'na'; n.textContent = '表示／非表示のみ'; box.append(n); }
+  }
+}
+
 /* ---------- minimizable panels ---------- */
 function applyMin() {
   for (const el of document.querySelectorAll('.panel')) {
@@ -370,7 +409,7 @@ function toggleBar() {
 /* ---------- wiring ---------- */
 function init() {
   buildMaps();
-  buildIndex(); fillRegions(); initPanels();
+  buildIndex(); fillRegions(); initPanels(); buildViewOpts(); applyView();
   cur = state.current && byName.has(state.current) ? state.current : order[0];
   $('#interval').value = String(state.interval);
   $('#btn-shuffle').classList.toggle('on', state.shuffle);
@@ -405,6 +444,7 @@ function init() {
     e.target.value = '';
   };
   $('#btn-default-data').onclick = () => { customData = null; LS.del('custom'); applyDataset(); $('#csv-msg').textContent = '標準データに戻しました'; };
+  $('#btn-reset-view').onclick = () => { view = {}; LS.del('view'); document.documentElement.removeAttribute('style'); buildViewOpts(); applyView(); };
   $('#btn-reset-progress').onclick = () => { known.clear(); saveKnown(); ensureCurrent(); render(); refreshInfo(); };
 
   addEventListener('keydown', e => {

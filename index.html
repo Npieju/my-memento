@@ -89,6 +89,12 @@
   <form method="dialog">
     <h2>データと設定</h2>
     <section>
+      <h3>表示のカスタマイズ</h3>
+      <p class="muted">項目ごとに表示／非表示と文字サイズ（国旗は大きさ）を変えられます。設定はこのブラウザに保存されます。</p>
+      <div id="view-opts" class="view-opts"></div>
+      <div class="row"><button type="button" id="btn-reset-view">表示設定を初期化</button></div>
+    </section>
+    <section>
       <h3>データ</h3>
       <p class="muted" id="dataset-info"></p>
       <p class="muted">CSVを読み込むと、国のデータを差し替えできます。列の順番は

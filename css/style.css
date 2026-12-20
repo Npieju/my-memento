@@ -39,13 +39,13 @@ kbd.k{font:600 .72em/1 ui-monospace,Menlo,Consolas,monospace;background:#0006;bo
 /* ---------- stage: hero (flag + facts) on top, maps fill the rest ---------- */
 #stage{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:var(--gap);padding:4px var(--gap) var(--gap);position:relative}
 .hero{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"flag title" "flag facts";column-gap:calc(var(--gap)*2);row-gap:calc(var(--u)*.8);align-items:start;min-width:0}
-.flagbox{grid-area:flag;width:clamp(120px,calc(var(--u)*27),520px);aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:var(--panel);box-shadow:0 10px 40px #0008,0 0 0 1px #ffffff18;display:grid;place-items:center;position:relative}
+.flagbox{grid-area:flag;width:calc(clamp(120px,calc(var(--u)*27),520px)*var(--s-flag,1));aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:var(--panel);box-shadow:0 10px 40px #0008,0 0 0 1px #ffffff18;display:grid;place-items:center;position:relative}
 .flagbox img{width:100%;height:100%;object-fit:cover;display:block}
 .flagbox span{position:absolute;font-size:calc(var(--u)*10);display:none}
 .flagbox.noimg img{display:none}.flagbox.noimg span{display:block}
 .titlebox{grid-area:title;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1em}
-.region-chip{order:2;font-size:clamp(.75rem,calc(var(--u)*1.1),1.1rem);color:var(--accent2);border:1px solid #4dd2c066;border-radius:99px;padding:.1em .8em}
-h1{order:1;flex:0 1 100%;min-width:0;margin:0;font-size:calc(var(--u)*6);line-height:1.15;font-weight:800;letter-spacing:.01em;word-break:keep-all;line-break:strict;overflow-wrap:break-word;text-wrap:balance}
+.region-chip{order:2;font-size:calc(clamp(.75rem,calc(var(--u)*1.1),1.1rem)*var(--s-region,1));color:var(--accent2);border:1px solid #4dd2c066;border-radius:99px;padding:.1em .8em}
+h1{order:1;flex:0 1 100%;min-width:0;margin:0;font-size:calc(var(--u)*6*var(--s-name,1));line-height:1.15;font-weight:800;letter-spacing:.01em;word-break:keep-all;line-break:strict;overflow-wrap:break-word;text-wrap:balance}
 h1.nowrap{white-space:nowrap;overflow-wrap:normal}
 .state-badge{order:3;font-size:clamp(.8rem,calc(var(--u)*1.1),1.1rem);color:var(--muted)}
 .state-badge:empty{display:none}
@@ -57,13 +57,16 @@ h1.nowrap{white-space:nowrap;overflow-wrap:normal}
 .fact[hidden]{display:none}
 dt{font-size:clamp(.7rem,calc(var(--u)*.95),1rem);color:var(--muted);letter-spacing:.08em;margin-bottom:.15em}
 dd{margin:0;font-weight:700;line-height:1.3;overflow-wrap:anywhere;min-width:0}
-.fact[data-k=capital] dd{font-size:calc(var(--u)*3.4);color:var(--accent)}
-.fact[data-k=languages] dd,.fact[data-k=currency] dd{font-size:calc(var(--u)*2.2)}
-.fact[data-k=gdp] dd,.fact[data-k=industries] dd{font-size:calc(var(--u)*1.7);font-weight:600;color:#d7e3ff}
-.fact.note dd{font-size:calc(var(--u)*1.7);font-weight:500;color:#cfe0ff}
+.fact[data-k=capital] dd{font-size:calc(var(--u)*3.4*var(--s-capital,1));color:var(--accent)}
+.fact[data-k=currency] dd{font-size:calc(var(--u)*2.2*var(--s-currency,1))}
+.fact[data-k=languages] dd{font-size:calc(var(--u)*2.2*var(--s-languages,1))}
+.fact[data-k=gdp] dd,.fact[data-k=industries] dd{font-weight:600;color:#d7e3ff}
+.fact[data-k=gdp] dd{font-size:calc(var(--u)*1.7*var(--s-gdp,1))}
+.fact[data-k=industries] dd{font-size:calc(var(--u)*1.7*var(--s-industries,1))}
+.fact.note dd{font-size:calc(var(--u)*1.7*var(--s-note,1));font-weight:500;color:#cfe0ff}
 .anno{white-space:nowrap;font-size:.55em;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:.15em}
 .fact[data-k=capital] .anno{color:#c9a15a}
-.rate{margin-top:.2em;font-size:calc(var(--u)*1.5);font-weight:600;color:#d7e3ff;font-variant-numeric:tabular-nums}
+.rate{margin-top:.2em;font-size:calc(var(--u)*1.5*var(--s-rate,1));font-weight:600;color:#d7e3ff;font-variant-numeric:tabular-nums}
 .rate:empty{display:none}
 .rate .anno{margin-left:.4em}
 .fact.min dd,.fact.min .rate{display:none}
@@ -86,6 +89,19 @@ dd{margin:0;font-weight:700;line-height:1.3;overflow-wrap:anywhere;min-width:0}
 .map.min,.map.main.min{flex:0 0 auto;align-self:flex-start;height:auto;aspect-ratio:auto}
 .map.min svg,.map.min figcaption{display:none}
 
+/* ---------- per-user view options (show/hide, size) ---------- */
+.off{display:none!important}
+body.flag-off .hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "facts"}
+body.zoom-off .map.main{flex:1 1 0;aspect-ratio:auto;max-width:none;height:auto}
+body.maps-off .map-col{display:none}
+body.maps-off #stage{grid-template-rows:minmax(0,1fr)}
+body.maps-off .hero{align-self:center}
+.view-opts{display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;align-items:center;margin-top:8px}
+.view-opts label.show{display:flex;gap:.5em;align-items:center;white-space:nowrap;cursor:pointer}
+.view-opts input[type=range]{width:100%;accent-color:var(--accent)}
+.view-opts output{font-variant-numeric:tabular-nums;color:var(--muted);min-width:3.2em;text-align:right;font-size:.85rem}
+.view-opts .na{color:var(--muted);font-size:.8rem;grid-column:2/4}
+
 /* ---------- minimize ---------- */
 .panel{--pad:6px}
 .min-btn{position:absolute;top:6px;right:6px;z-index:2;width:1.9em;height:1.9em;padding:0;justify-content:center;border-radius:8px;font-size:.85rem;background:#0b1224cc;opacity:0;transition:opacity .15s}
@@ -97,6 +113,7 @@ dd{margin:0;font-weight:700;line-height:1.3;overflow-wrap:anywhere;min-width:0}
 .flagbox.min img,.flagbox.min span{display:none!important}
 .map.min>.min-btn,.flagbox.min>.min-btn{top:50%;transform:translateY(-50%)}
 body.maps-min #stage{grid-template-rows:minmax(0,1fr) auto;align-content:center}
+body.maps-off.maps-min #stage{grid-template-rows:minmax(0,1fr)}
 body.maps-min{--u:min(1.35vw,2.4vh)}
 body.maps-min .hero{align-self:center}
 
@@ -159,11 +176,14 @@ dialog kbd{background:#0007;border:1px solid var(--line);border-bottom-width:2px
   .hero{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"flag title" "facts facts";row-gap:12px}
   .flagbox{width:min(40vw,360px)}
   .titlebox{align-self:center}
-  h1{font-size:clamp(1.6rem,8vw,3rem)}
-  .fact[data-k=capital] dd{font-size:clamp(1.5rem,6.5vw,3rem)}
-  .fact[data-k=languages] dd,.fact[data-k=currency] dd{font-size:clamp(1rem,3.6vw,1.7rem)}
-  .fact[data-k=gdp] dd,.fact[data-k=industries] dd,.fact.note dd{font-size:clamp(.85rem,3vw,1.3rem)}
-  .rate{font-size:clamp(.85rem,3vw,1.2rem)}
+  h1{font-size:calc(clamp(1.6rem,8vw,3rem)*var(--s-name,1))}
+  .fact[data-k=capital] dd{font-size:calc(clamp(1.5rem,6.5vw,3rem)*var(--s-capital,1))}
+  .fact[data-k=currency] dd{font-size:calc(clamp(1rem,3.6vw,1.7rem)*var(--s-currency,1))}
+  .fact[data-k=languages] dd{font-size:calc(clamp(1rem,3.6vw,1.7rem)*var(--s-languages,1))}
+  .fact[data-k=gdp] dd{font-size:calc(clamp(.85rem,3vw,1.3rem)*var(--s-gdp,1))}
+  .fact[data-k=industries] dd{font-size:calc(clamp(.85rem,3vw,1.3rem)*var(--s-industries,1))}
+  .fact.note dd{font-size:calc(clamp(.85rem,3vw,1.3rem)*var(--s-note,1))}
+  .rate{font-size:calc(clamp(.85rem,3vw,1.2rem)*var(--s-rate,1))}
   dt{font-size:.72rem}
   .map-col{flex:none;flex-direction:row;height:clamp(180px,34vw,400px)}
   .map{aspect-ratio:auto}
