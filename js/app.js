@@ -86,14 +86,88 @@ function showOnMap(c) {
   if (!geo || geo.x == null) return;
   document.querySelectorAll(`.map path[data-id="${geo.id}"]`).forEach(e => e.classList.add('hl'));
   pin($('#map-world'), geo.x, geo.y, 12);
-  // zoom: window size follows the country's size
-  const zw = Math.min(520, Math.max(110, Math.sqrt(geo.area || 1000) / 40 * 3.4));
-  const zh = zw * .625;
-  const x = Math.min(WORLD.w - zw, Math.max(0, geo.x - zw / 2));
-  const y = Math.min(WORLD.h - zh, Math.max(0, geo.y - zh / 2));
-  const z = $('#map-zoom');
+  zoomGeo = geo;
+  drawZoom();
+}
+
+/* ---------- zoom map: view window + neighbouring countries (name + flag) ---------- */
+let zoomGeo = null;
+const bboxCache = new Map();
+const rectsHit = (a, b, pad = 0) => a.x < b.x + b.w + pad && a.x + a.w + pad > b.x && a.y < b.y + b.h + pad && a.y + a.h + pad > b.y;
+function drawZoom() {
+  const geo = zoomGeo, z = $('#map-zoom');
+  if (!geo || !z) return;
+  const box = z.getBoundingClientRect();
+  const asp = box.width > 20 && box.height > 20 ? box.width / box.height : 1.6;
+  // window size follows the country's size; its aspect matches the panel so what we compute is what is on screen
+  const zhT = Math.min(300, Math.max(70, Math.sqrt(geo.area || 1000) / 40 * 3.4 * .625));
+  let zw = Math.min(WORLD.w, zhT * asp), zh = zw / asp;
+  if (zh > WORLD.h) { zh = WORLD.h; zw = zh * asp; }
+  const x = Math.min(WORLD.w - zw, Math.max(0, geo.x - zw / 2)), y = Math.min(WORLD.h - zh, Math.max(0, geo.y - zh / 2));
+  z.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   z.setAttribute('viewBox', `${x.toFixed(1)} ${y.toFixed(1)} ${zw.toFixed(1)} ${zh.toFixed(1)}`);
   pin(z, geo.x, geo.y, Math.max(3, zw * .03));
+  z.querySelectorAll('.nbr').forEach(e => e.remove());
+  if (box.height < 60) return;
+  drawNeighbours(z, geo, { x, y, w: zw, h: zh }, zh / box.height);
+}
+function drawNeighbours(z, geo, vis, upp) {          // upp = user units per screen pixel
+  const fs = upp * Math.min(22, Math.max(11, z.getBoundingClientRect().height * .075));
+  const fw = upp * Math.min(40, Math.max(20, z.getBoundingClientRect().height * .15)), fh = fw * .75;
+  const cands = [];
+  for (const c of DEFAULTS) {
+    if (c.id === geo.id || c.x == null) continue;
+    const el = z.querySelector(`path[data-id="${c.id}"]`);
+    let bb = null;
+    if (el) { bb = bboxCache.get(c.id); if (!bb) { const r = el.getBBox(); bb = { x: r.x, y: r.y, w: r.width, h: r.height }; bboxCache.set(c.id, bb); } }
+    const inView = bb ? rectsHit(bb, vis) : (c.x >= vis.x && c.x <= vis.x + vis.w && c.y >= vis.y && c.y <= vis.y + vis.h);
+    if (!inView) continue;
+    cands.push({ c, el, border: (geo.bd || []).includes(c.id), d: Math.hypot(c.x - geo.x, c.y - geo.y) });
+  }
+  cands.sort((a, b) => (b.border - a.border) || (a.d - b.d));
+  const picked = cands.filter((k, i) => k.border ? i < 8 : i < 6).slice(0, 8);
+  const placed = [{ x: geo.x - fw / 2, y: geo.y - fh / 2 - fs * .6, w: fw, h: fh + fs * 1.6 }];   // keep the target's pin clear
+  const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'nbr');
+  const on = vget('nbr').show; if (!on) g.classList.add('off');
+  for (const k of picked) {
+    const name = k.c.name, tw = [...name].length * fs * 1.02;
+    const w = Math.max(fw, tw), h = fh + fs * .3 + fs * 1.15;
+    if (w > vis.w * .7) continue;
+    const a = anchorFor(k, vis);
+    if (!a) continue;
+    // label box centred on the anchor, pushed inside the visible window
+    const m = fs * .3;
+    let bx = Math.min(vis.x + vis.w - w - m, Math.max(vis.x + m, a.x - w / 2)), by = Math.min(vis.y + vis.h - h - m, Math.max(vis.y + m, a.y - h / 2));
+    let ok = false;
+    for (const dy of [0, -1, 1, -2, 2]) {
+      const r = { x: bx, y: Math.min(vis.y + vis.h - h - m, Math.max(vis.y + m, by + dy * h * 1.05)), w, h };
+      if (!placed.some(p => rectsHit(r, p, fs * .3))) { bx = r.x; by = r.y; ok = true; break; }
+    }
+    if (!ok) continue;
+    placed.push({ x: bx, y: by, w, h });
+    const code = (flagToCode(k.c.flag) || k.c.id).toLowerCase();
+    const cx = bx + w / 2;
+    g.insertAdjacentHTML('beforeend', `<image href="flags/${code}.svg" x="${(cx - fw / 2).toFixed(2)}" y="${by.toFixed(2)}" width="${fw.toFixed(2)}" height="${fh.toFixed(2)}" preserveAspectRatio="xMidYMid slice"/>`
+      + `<rect class="nbr-frame" x="${(cx - fw / 2).toFixed(2)}" y="${by.toFixed(2)}" width="${fw.toFixed(2)}" height="${fh.toFixed(2)}"/>`
+      + `<text class="nbr-name" x="${cx.toFixed(2)}" y="${(by + fh + fs * 1.05).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" stroke-width="${(fs * .24).toFixed(2)}">${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`);
+  }
+  z.insertBefore(g, z.querySelector('.pin'));
+}
+// a point inside the country's *visible* part (so the label sits on screen even when the country is huge)
+function anchorFor(k, vis) {
+  if (!k.el) return { x: k.c.x, y: k.c.y };
+  const bb = bboxCache.get(k.c.id);
+  const x0 = Math.max(bb.x, vis.x), y0 = Math.max(bb.y, vis.y), x1 = Math.min(bb.x + bb.w, vis.x + vis.w), y1 = Math.min(bb.y + bb.h, vis.y + vis.h);
+  if (x1 <= x0 || y1 <= y0) return null;
+  let best = null, bestScore = -1;
+  const N = 10;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const px = x0 + (x1 - x0) * (i + .5) / N, py = y0 + (y1 - y0) * (j + .5) / N;
+    if (!k.el.isPointInFill(new DOMPoint(px, py))) continue;
+    const sc = Math.min(px - x0, x1 - px, py - y0, y1 - py);   // most interior point of the visible part
+    if (sc > bestScore) { bestScore = sc; best = { x: px, y: py }; }
+  }
+  return best || { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
 }
 
 /* ---------- exchange rates (USD base) ---------- */
@@ -369,6 +443,7 @@ const VIEW_ITEMS = [
   ['languages', '公用語', '.fact[data-k=languages]', true, 2, '.fact[data-k=languages] dd'],
   ['industries', '主要産業', '.fact[data-k=industries]', true, 2, '.fact[data-k=industries] dd'],
   ['note', 'ポイント', '.fact[data-k=note]', true, 2, '.fact[data-k=note] dd'],
+  ['nbr', '隣接国の国名・国旗', '.nbr', false],
   ['flag', '国旗', '.flagbox', false],
   ['world', '世界地図', '.map.main', false],
   ['zoom', '周辺の拡大図', '.map.zoom', false],
@@ -514,6 +589,7 @@ function init() {
   $('#btn-full').onclick = toggleFull;
   $('#btn-hide').onclick = toggleBar;
   addEventListener('resize', fitName);
+  let zt; new ResizeObserver(() => { cancelAnimationFrame(zt); zt = requestAnimationFrame(drawZoom); }).observe($('#map-zoom').parentElement);
   $('#reveal').onclick = reveal;
   $('#stage').addEventListener('click', e => { if (state.quiz && !revealed && !e.target.closest('button')) reveal(); });
   $('#btn-show-all').onclick = () => { state.region = 'all'; $('#region').value = 'all'; setStatus('all'); };

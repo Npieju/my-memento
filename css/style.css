@@ -227,3 +227,8 @@ dialog kbd{background:#0007;border:1px solid var(--line);border-bottom-width:2px
 #uprobe{position:fixed;left:-9999px;top:0;width:var(--u);height:1px;visibility:hidden}
 .tier-head{font-size:.78rem;color:var(--accent);letter-spacing:.06em;margin:2px 0 6px}
 .layout-opts input[type=color]{width:42px;height:24px;padding:0;border:1px solid #ffffff40;border-radius:6px;background:none}
+
+/* neighbouring countries drawn on the zoom map */
+.nbr-name{fill:#fff;stroke:#0d1526;paint-order:stroke;stroke-linejoin:round;font-weight:600;pointer-events:none}
+.nbr-frame{fill:none;stroke:#fff;stroke-opacity:.7;stroke-width:1;vector-effect:non-scaling-stroke}
+.nbr.off{display:none}

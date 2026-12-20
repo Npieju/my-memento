@@ -73,6 +73,7 @@ for (const r of rows) {
     const cur = CUR_OVERRIDE[code] || Object.keys(meta.currencies || {})[0];
     if (cur) { o.cur = cur; curSymbols[cur] = symOf(cur); if (usd.rates[cur] == null) console.warn('no rate for', cur, name); }
     if (natives[code]) o.nat = natives[code]; else console.warn('no native name', code, name);
+    const bd = (meta.borders || []).map(b => world.find(w => w.cca3 === b)?.cca2).filter(Boolean); if (bd.length) o.bd = bd;   // neighbours by land border
     const g = gdpWb[meta.cca3]; if (g) { o.gdp = g[0]; o.gdpYear = +g[1]; }
     if (industries[code]) o.industries = industries[code]; else console.warn('no industries', code, name);
     const [lat, lng] = meta.latlng;
