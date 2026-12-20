@@ -6,7 +6,7 @@
   --u:calc(min(1vw,1.78vh)*var(--k));   /* base unit: scales with the smaller screen dimension */
   --gap:calc(clamp(4px,calc(var(--u)*1.6),30px)*var(--sp,1));   /* --sp: user's spacing factor */
   /* font sizes in units of --u; JS recomputes these from the tier settings (強調/標準/サブ) */
-  --fs-name:3.8;--fs-capital:3.8;--fs-currency:2.2;--fs-languages:2.2;--fs-gdp:1.6;--fs-industries:1.6;--fs-note:1.6;--fs-region:1.6;--fs-nameEn:1.6;--fs-nameNative:1.4;--fs-rate:1.5;--fs-flag:27;
+  --fs-name:3.8;--fs-capital:3.8;--fs-currency:2.2;--fs-languages:2.2;--fs-gdp:2.2;--fs-industries:2.2;--fs-note:1.5;--fs-region:1.5;--fs-nameEn:1.5;--fs-nameNative:1.5;--fs-rate:1.5;--fs-flag:27;
   --font:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -50,7 +50,7 @@ kbd.k{font:600 .72em/1 ui-monospace,Menlo,Consolas,monospace;background:#0006;bo
 .region-chip{order:2;font-size:max(.68rem,calc(var(--u)*var(--fs-region)));color:var(--accent2);border:1px solid #4dd2c066;border-radius:99px;padding:.1em .8em}
 h1{order:1;flex:0 1 100%;min-width:0;margin:0;font-size:calc(var(--u)*var(--fs-name));line-height:1.15;letter-spacing:.01em;word-break:keep-all;line-break:strict;overflow-wrap:break-word;text-wrap:balance}
 h1.nowrap{white-space:nowrap;overflow-wrap:normal}
-.name-en{order:1;flex:0 1 100%;min-width:0;margin-top:calc(var(--u)*-.2);font-size:calc(var(--u)*var(--fs-nameEn));letter-spacing:.02em;overflow-wrap:anywhere}
+.name-en{line-height:1.3;order:1;flex:0 1 100%;min-width:0;margin-top:calc(var(--u)*-.2);font-size:calc(var(--u)*var(--fs-nameEn));letter-spacing:.02em;overflow-wrap:anywhere}
 .name-en:empty{display:none}
 .name-native{font-size:calc(var(--u)*var(--fs-nameNative));unicode-bidi:plaintext;text-align:left;margin-top:0}
 h1.nowrap-x{white-space:nowrap;overflow-wrap:normal}
@@ -63,12 +63,12 @@ h1.nowrap-x{white-space:nowrap;overflow-wrap:normal}
 .fact[data-k=capital],.fact.note{grid-column:1/-1}
 .fact[hidden]{display:none}
 dt{font-size:max(.68rem,calc(var(--u)*var(--fs,1.7)*.4));color:var(--muted);letter-spacing:.08em;margin-bottom:.15em}
-dd{margin:0;line-height:1.3;overflow-wrap:anywhere;min-width:0;font-size:calc(var(--u)*var(--fs,1.7))}
+dd{margin:0;line-height:1.3;word-break:keep-all;line-break:strict;overflow-wrap:break-word;min-width:0;font-size:calc(var(--u)*var(--fs,1.7))}
 .fact[data-k=capital]{--fs:var(--fs-capital)}.fact[data-k=currency]{--fs:var(--fs-currency)}.fact[data-k=languages]{--fs:var(--fs-languages)}
 .fact[data-k=gdp]{--fs:var(--fs-gdp)}.fact[data-k=industries]{--fs:var(--fs-industries)}.fact[data-k=note]{--fs:var(--fs-note)}
 .anno{white-space:nowrap;font-size:.55em;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:.15em}
 .fact[data-k=capital] .anno{color:#c9a15a}
-.rate{margin-top:.2em;font-size:calc(var(--u)*var(--fs-rate));font-variant-numeric:tabular-nums}
+.rate{line-height:1.3;margin-top:.2em;font-size:calc(var(--u)*var(--fs-rate));font-variant-numeric:tabular-nums}
 .rate:empty{display:none}
 .rate .anno{margin-left:.4em}
 .fact.min dd,.fact.min .rate{display:none}
@@ -99,11 +99,10 @@ body.maps-off .map-col{display:none}
 body.maps-off #stage{grid-template-rows:minmax(0,1fr)}
 body.maps-off .hero{align-self:center}
 /* role styling: 強調 / サブ情報 */
-:is(h1,.name-en,.rate).role-em,.fact.role-em dd{color:var(--em-color,var(--accent));font-weight:800}
-:is(h1,.name-en,.rate).role-normal,.fact.role-normal dd{color:var(--text);font-weight:700}
-:is(h1,.name-en,.rate).role-sub,.fact.role-sub dd{color:#c3d2f0;font-weight:600}
-:is(h1,.name-en,.rate).role-follow,.fact.role-follow dd{color:var(--muted);font-weight:500}
-.region-chip.role-em{font-weight:800}.region-chip.role-follow,.region-chip.role-sub{font-weight:500}
+:is(h1,.name-en,.name-native,.rate).role-em,.fact.role-em dd{color:var(--em-color,var(--accent));font-weight:800}
+:is(h1,.name-en,.name-native,.rate).role-normal,.fact.role-normal dd{color:var(--text);font-weight:700}
+:is(h1,.name-en,.name-native,.rate).role-sub,.fact.role-sub dd{color:#9fb0d4;font-weight:600}
+.region-chip.role-em{font-weight:800}.region-chip.role-sub{font-weight:500}
 
 /* ---------- floating, translucent view panel (page stays usable underneath) ---------- */
 #viewpanel{position:fixed;right:12px;top:56px;z-index:20;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 72px);overflow:auto;
@@ -115,19 +114,19 @@ body.maps-off .hero{align-self:center}
 #viewpanel .op input{width:90px;accent-color:var(--accent)}
 .presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .presets button{padding:.3em .7em;font-size:.82rem;background:#1c2a49cc}
-.view-opts{display:grid;grid-template-columns:minmax(7.5em,auto) auto minmax(80px,1fr) 3.6em;gap:5px 10px;align-items:center}
+.view-opts{display:grid;grid-template-columns:minmax(8em,auto) auto;gap:6px 18px;align-items:center;justify-content:start}
 .view-opts label.show{display:flex;gap:.5em;align-items:center;white-space:nowrap;cursor:pointer}
 .view-opts input[type=range]{width:100%;accent-color:var(--accent);min-width:0}
 .view-opts output{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right;font-size:.8rem}
-.view-opts .na{color:var(--muted);font-size:.78rem;grid-column:2/5}
+.view-opts .na{color:var(--muted);font-size:.78rem}
 .view-opts .row-off>*{opacity:.45}
 .rseg{display:flex;border:1px solid #ffffff30;border-radius:8px;overflow:hidden}
-.rseg button{border:0;border-radius:0;padding:.15em .6em;background:transparent;font-size:.8rem}
+.rseg button{border:0;border-radius:0;padding:.2em .75em;background:transparent;font-size:.8rem}
 .rseg button.on{background:var(--accent);color:#2a1a00;font-weight:700}
 .rseg button[data-role=sub].on{background:#6f80a8;color:#fff}
 #viewpanel footer{display:flex;gap:10px;align-items:center;margin-top:10px}
 #viewpanel footer .muted{flex:1;font-size:.75rem;line-height:1.5;margin:0}
-@media (max-width:700px){#viewpanel{top:auto;bottom:8px;right:8px;max-height:60dvh}.view-opts{grid-template-columns:auto auto 1fr 3.2em}}
+@media (max-width:700px){#viewpanel{top:auto;bottom:8px;right:8px;max-height:60dvh}}
 
 /* ---------- minimize ---------- */
 .panel{--pad:6px}

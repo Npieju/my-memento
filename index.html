@@ -88,7 +88,6 @@
   </footer>
 </div>
 
-<div id="uprobe" aria-hidden="true"></div>
 <aside id="viewpanel" hidden aria-label="表示設定">
   <header>
     <b>表示設定</b>
@@ -97,15 +96,12 @@
   </header>
   <div class="layout-opts">
     <span>余白</span><input type="range" id="lo-sp" min="0" max="2" step="0.05"><output id="lo-sp-o"></output>
-    <span>全体の大きさ</span><input type="range" id="lo-zoom" min="0.5" max="1.4" step="0.05"><output id="lo-zoom-o"></output>
     <label class="chk"><input type="checkbox" id="lo-fit"> スクロールなしで画面に収める（はみ出すときは自動で縮小）</label>
   </div>
-  <div class="tier-head">重要度の基準（全項目共通）</div>
-  <div class="layout-opts" id="tier-opts"></div>
-  <div class="tier-head">項目ごとの重要度</div>
+  <div class="tier-head">項目ごとの重要度（文字サイズは枠に合わせて自動調整）</div>
   <div class="presets" id="vp-presets"></div>
   <div id="view-opts" class="view-opts"></div>
-  <footer><span class="muted">同じ重要度の項目は同じ見た目になります。強＝強調　標＝標準　サ＝サブ　従＝親項目に従う。スライダーで個別に上書きもできます（px は実サイズ）。</span><button type="button" id="btn-reset-view">初期化</button></footer>
+  <footer><span class="muted">主要情報＝大きく強調　情報＝標準　副情報＝小さく控えめ。同じ区分の項目は同じ見た目になり、長い文字は枠に収まるよう自動で縮みます。</span><button type="button" id="btn-reset-view">初期化</button></footer>
 </aside>
 
 <dialog id="dlg">
