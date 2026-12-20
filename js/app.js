@@ -318,7 +318,22 @@ function fitLayout() {
   fitting = false;
 }
 function setLayout(patch) { layout = { ...layout, ...patch }; LS.set('layout2', layout); fitLayout(); syncLayoutUI(); }
+// autoplay wait time (seconds): one value, shown in the bar's select and in the settings panel
+function ensureIntervalOption(sec) {
+  const sel = $('#interval');
+  if (![...sel.options].some(o => +o.value === sec)) {
+    const o = new Option(sec + '秒', sec);
+    const after = [...sel.options].find(x => +x.value > sec);
+    sel.add(o, after || null);
+  }
+  sel.value = String(sec);
+}
+function setIntervalSec(sec) {
+  state.interval = Math.min(60, Math.max(2, Math.round(sec)));
+  ensureIntervalOption(state.interval); syncLayoutUI(); saveState(); if (auto) schedule();
+}
 function syncLayoutUI() {
+  $('#lo-int').value = state.interval; $('#lo-int-o').textContent = state.interval + '秒';
   $('#lo-sp').value = layout.sp; $('#lo-sp-o').textContent = Math.round(layout.sp * 100) + '%';
   $('#lo-fit').checked = layout.fit;
 }
@@ -600,7 +615,7 @@ function init() {
   try { navigator.storage?.persist?.(); } catch {}   // ask the browser not to evict our saved settings
   buildIndex(); fillRegions(); initPanels(); applyView();
   cur = state.current && byName.has(state.current) ? state.current : order[0];
-  $('#interval').value = String(state.interval);
+  ensureIntervalOption(state.interval);
   $('#btn-shuffle').classList.toggle('on', state.shuffle);
   ensureCurrent(); render(); refreshInfo();
   preloadAllWhenIdle();
@@ -620,7 +635,8 @@ function init() {
   $('#stage').addEventListener('click', e => { if (state.quiz && !revealed && !e.target.closest('button')) reveal(); });
   $('#btn-show-all').onclick = () => { state.region = 'all'; $('#region').value = 'all'; setStatus('all'); };
   $('#region').onchange = e => setRegion(e.target.value);
-  $('#interval').onchange = e => { state.interval = +e.target.value; saveState(); if (auto) schedule(); };
+  $('#interval').onchange = e => setIntervalSec(+e.target.value);
+  $('#lo-int').oninput = e => setIntervalSec(+e.target.value);
   document.querySelectorAll('#status-seg button').forEach(b => b.onclick = () => setStatus(b.dataset.status));
 
   const dlg = $('#dlg');
