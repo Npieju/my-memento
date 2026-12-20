@@ -22,7 +22,8 @@ let customData = LS.get('custom', null);          // null = built-in data
 let countries = customData || DEFAULTS;
 let known = new Set(LS.get('known', []));         // keyed by country name
 let state = Object.assign({
-  status: 'all', region: 'all', quiz: false, shuffle: false, interval: 8, order: null, current: null,
+  status: 'all', region: 'all', quiz: false,
+  shuffle: false, interval: 8, order: null, current: null, min: {},
 }, LS.get('state', {}));
 
 let order = [];       // names, in play order
@@ -32,7 +33,7 @@ let revealed = false;
 let auto = false, timer = null, revealTimer = null;
 
 const saveState = () => LS.set('state', { status: state.status, region: state.region, quiz: state.quiz,
-  shuffle: state.shuffle, interval: state.interval, order, current: cur });
+  shuffle: state.shuffle, interval: state.interval, order, current: cur, min: state.min });
 const saveKnown = () => LS.set('known', [...known]);
 
 /* ---------- deck ---------- */
@@ -117,7 +118,7 @@ function render() {
   if (!code) box.classList.add('noimg');
   setText('#flag-emoji', c.flag);
   setText('#name', c.name);
-  { const n = [...c.name].length; $('#name').dataset.len = n <= 4 ? 's' : n <= 6 ? 'm' : n <= 9 ? 'l' : 'xl'; }
+  fitName();
   setText('#region-chip', c.region);
   $('#region-chip').hidden = !c.region;
   setText('#f-capital', c.capital); setText('#f-currency', c.currency);
@@ -132,6 +133,15 @@ function render() {
   $('#pos').textContent = `${i} / ${vis.length}`;
   updateCounts();
   saveState();
+}
+function fitName() {
+  const h = $('#name'), n = [...h.textContent].length;
+  const lines = n <= 6 ? 1 : n <= 12 ? 2 : 3;      // up to 6 chars: never wrap
+  h.classList.toggle('nowrap', n <= 6);
+  h.style.fontSize = '';
+  let fs = parseFloat(getComputedStyle(h).fontSize);
+  const over = () => h.scrollWidth > h.clientWidth + 1 || h.getBoundingClientRect().height > fs * 1.15 * lines + 2;
+  while (over() && fs > 14) { fs -= 2; h.style.fontSize = fs + 'px'; }
 }
 function updateCounts() {
   const base = countries.filter(inRegion);
@@ -174,24 +184,25 @@ function startAuto() {
   if (state.status !== 'unknown') { state.status = 'unknown'; }
   ensureCurrent();
   auto = true; document.body.classList.add('autoplaying'); window.__wake && window.__wake();
-  $('#btn-auto').textContent = '■ 停止'; $('#btn-auto').classList.add('on');
+  $('#auto-label').textContent = '■ 停止'; $('#btn-auto').classList.add('on');
   render(); schedule();
 }
 function stopAuto() {
   auto = false; document.body.classList.remove('autoplaying', 'idle');
   clearTimeout(timer); clearTimeout(revealTimer);
   $('#progress-bar').classList.remove('run');
-  $('#btn-auto').textContent = '▶ 未記憶をオートプレイ'; $('#btn-auto').classList.remove('on');
+  $('#auto-label').textContent = '▶ 未記憶をオートプレイ'; $('#btn-auto').classList.remove('on');
 }
 const toggleAuto = () => auto ? stopAuto() : startAuto();
 
 /* ---------- actions ---------- */
 function toggleKnown() {
   if (!cur) return;
-  known.has(cur) ? known.delete(cur) : known.add(cur);
+  const wasKnown = known.has(cur);
+  wasKnown ? known.delete(cur) : known.add(cur);
   saveKnown();
-  const c = byName.get(cur);
-  if (!matches(c)) { const n = stepFrom(cur); cur = n || cur; }
+  // marking as memorized moves on to the next card; un-marking stays (unless it drops out of the filter)
+  if (!wasKnown || !matches(byName.get(cur))) { const n = stepFrom(cur); cur = n || cur; }
   render(); if (auto) schedule();
 }
 function stepFrom(name) { // next visible after `name` even if `name` no longer matches
@@ -254,10 +265,41 @@ function refreshInfo() {
   $('#progress-info').textContent = `記憶済み ${known.size} / ${countries.length}`;
 }
 
+/* ---------- minimizable panels ---------- */
+function applyMin() {
+  for (const el of document.querySelectorAll('.panel')) {
+    const m = !!state.min[el.dataset.panel];
+    el.classList.toggle('min', m);
+    const b = el.querySelector(':scope>.min-btn');
+    b.textContent = m ? '＋' : '–';
+    b.title = (m ? '元に戻す: ' : '最小化: ') + el.dataset.label;
+  }
+  document.body.classList.toggle('maps-min', !!(state.min.world && state.min.zoom));
+  fitName();
+}
+function toggleMin(id) { state.min[id] = !state.min[id]; applyMin(); saveState(); }
+function initPanels() {
+  for (const el of document.querySelectorAll('.panel')) {
+    const b = document.createElement('button');
+    b.className = 'min-btn'; b.type = 'button';
+    b.onclick = e => { e.stopPropagation(); toggleMin(el.dataset.panel); };
+    el.prepend(b);
+    el.addEventListener('click', e => { if (el.classList.contains('min') && !e.target.closest('.min-btn')) toggleMin(el.dataset.panel); });
+  }
+  applyMin();
+}
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); }
+function cycle(sel) { const o = [...sel.options]; sel.selectedIndex = (sel.selectedIndex + 1) % o.length; sel.dispatchEvent(new Event('change')); }
+function toggleBar() {
+  const off = document.body.classList.toggle('controls-off');
+  if (off) toast('H キーで操作バーを再表示'); fitName();
+}
+
 /* ---------- wiring ---------- */
 function init() {
   buildMaps();
-  buildIndex(); fillRegions();
+  buildIndex(); fillRegions(); initPanels();
   cur = state.current && byName.has(state.current) ? state.current : order[0];
   $('#interval').value = String(state.interval);
   $('#btn-shuffle').classList.toggle('on', state.shuffle);
@@ -270,6 +312,8 @@ function init() {
   $('#btn-quiz').onclick = () => { state.quiz = !state.quiz; revealed = false; applyQuiz(); saveState(); if (auto) schedule(); };
   $('#btn-shuffle').onclick = () => setShuffle(!state.shuffle);
   $('#btn-full').onclick = toggleFull;
+  $('#btn-hide').onclick = toggleBar;
+  addEventListener('resize', fitName);
   $('#reveal').onclick = reveal;
   $('#stage').addEventListener('click', e => { if (state.quiz && !revealed && !e.target.closest('button')) reveal(); });
   $('#btn-show-all').onclick = () => { state.region = 'all'; $('#region').value = 'all'; setStatus('all'); };
@@ -278,7 +322,8 @@ function init() {
   document.querySelectorAll('#status-seg button').forEach(b => b.onclick = () => setStatus(b.dataset.status));
 
   const dlg = $('#dlg');
-  $('#btn-settings').onclick = () => { refreshInfo(); $('#csv-msg').textContent = ''; dlg.showModal(); };
+  const openSettings = () => { refreshInfo(); $('#csv-msg').textContent = ''; dlg.showModal(); };
+  $('#btn-settings').onclick = openSettings;
   $('#csv-file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     const m = $('#csv-msg'); m.classList.remove('err');
@@ -300,7 +345,16 @@ function init() {
     else if (k === 'q') $('#btn-quiz').click();
     else if (k === 's') $('#btn-shuffle').click();
     else if (k === 'f') toggleFull();
-    else if (k === 'h') document.body.classList.toggle('controls-off');
+    else if (k === 'h') toggleBar();
+    else if (k === '1') setStatus('all');
+    else if (k === '2') setStatus('unknown');
+    else if (k === '3') setStatus('known');
+    else if (k === 'r') { cycle($('#region')); toast('地域: ' + $('#region').selectedOptions[0].textContent); }
+    else if (k === 'i') { cycle($('#interval')); toast('間隔: ' + $('#interval').selectedOptions[0].textContent); }
+    else if (k === 'm') toggleMin('world');
+    else if (k === 'z') toggleMin('zoom');
+    else if (k === 'g') toggleMin('flag');
+    else if (k === 'o') openSettings();
   });
   // auto-hide the bars while a slideshow is running
   let idleT;

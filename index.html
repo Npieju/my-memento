@@ -12,21 +12,21 @@
     <div class="brand">🌏 <b>My Memento</b><span>世界の国々</span></div>
     <div class="filters">
       <div class="seg" id="status-seg" role="group" aria-label="表示する国">
-        <button data-status="all">すべて <i id="n-all"></i></button>
-        <button data-status="unknown">未記憶 <i id="n-unknown"></i></button>
-        <button data-status="known">記憶済み <i id="n-known"></i></button>
+        <button data-status="all">すべて <i id="n-all"></i><kbd class="k">1</kbd></button>
+        <button data-status="unknown">未記憶 <i id="n-unknown"></i><kbd class="k">2</kbd></button>
+        <button data-status="known">記憶済み <i id="n-known"></i><kbd class="k">3</kbd></button>
       </div>
-      <select id="region" aria-label="地域"></select>
+      <label class="sel"><select id="region" aria-label="地域"></select><kbd class="k" title="押すたびに地域を切替">R</kbd></label>
     </div>
     <div class="spacer"></div>
     <div class="pos" id="pos"></div>
-    <button class="icon" id="btn-settings" title="データ・設定">⚙</button>
+    <button class="icon" id="btn-settings" title="データ・設定 (O)">⚙<kbd class="k">O</kbd></button>
   </header>
 
   <main id="stage">
     <section class="card-col">
       <div class="hero">
-        <div class="flagbox"><img id="flag-img" alt=""><span id="flag-emoji"></span></div>
+        <div class="flagbox panel" data-panel="flag" data-label="国旗"><img id="flag-img" alt=""><span id="flag-emoji"></span></div>
         <div class="titlebox">
           <div class="region-chip" id="region-chip"></div>
           <h1 id="name"></h1>
@@ -34,19 +34,20 @@
         </div>
       </div>
       <dl class="facts" id="facts">
-        <div class="fact wide" data-k="capital"><dt>首都</dt><dd id="f-capital"></dd></div>
-        <div class="fact" data-k="currency"><dt>通貨</dt><dd id="f-currency"></dd></div>
-        <div class="fact" data-k="languages"><dt>主な公用語</dt><dd id="f-languages"></dd></div>
-        <div class="fact wide note" data-k="note"><dt>ポイント</dt><dd id="f-note"></dd></div>
+        <div class="fact wide panel" data-panel="capital" data-k="capital"><dt>首都</dt><dd id="f-capital"></dd></div>
+        <div class="fact panel" data-panel="currency" data-k="currency"><dt>通貨</dt><dd id="f-currency"></dd></div>
+        <div class="fact panel" data-panel="languages" data-k="languages"><dt>主な公用語</dt><dd id="f-languages"></dd></div>
+        <div class="fact wide note panel" data-panel="note" data-k="note"><dt>ポイント</dt><dd id="f-note"></dd></div>
       </dl>
       <button id="reveal" class="reveal" hidden>タップ / Space で答えを見る</button>
     </section>
 
     <section class="map-col">
-      <figure class="map main"><svg id="map-world" aria-label="世界地図"></svg><figcaption>世界地図</figcaption></figure>
-      <figure class="map zoom"><svg id="map-zoom" aria-label="周辺拡大"></svg><figcaption>周辺を拡大</figcaption></figure>
+      <figure class="map main panel" data-panel="world" data-label="世界地図"><svg id="map-world" aria-label="世界地図"></svg><figcaption>世界地図 <kbd class="k">M</kbd></figcaption></figure>
+      <figure class="map zoom panel" data-panel="zoom" data-label="周辺を拡大"><svg id="map-zoom" aria-label="周辺拡大"></svg><figcaption>周辺を拡大 <kbd class="k">Z</kbd></figcaption></figure>
     </section>
 
+    <div id="toast" hidden></div>
     <div id="empty" hidden>
       <div class="big">🎉</div>
       <p id="empty-msg"></p>
@@ -58,27 +59,28 @@
 
   <footer id="controls">
     <div class="group">
-      <button id="btn-prev" title="前へ (←)">◀</button>
-      <button id="btn-next" title="次へ (→)">▶</button>
+      <button id="btn-prev" title="前へ (←)">◀<kbd class="k">←</kbd></button>
+      <button id="btn-next" title="次へ (→ / Space)">▶<kbd class="k">→</kbd></button>
     </div>
     <div class="group">
-      <button id="btn-known" class="mark known" title="記憶済みにする (K)">✓ 覚えた</button>
-      <button id="btn-unknown" class="mark unknown" title="未記憶に戻す (K)">↺ まだ</button>
+      <button id="btn-known" class="mark known" title="記憶済みにする (K)">✓ 覚えた→次へ<kbd class="k">K</kbd></button>
+      <button id="btn-unknown" class="mark unknown" title="未記憶に戻す (K)">↺ 未記憶に戻す<kbd class="k">K</kbd></button>
     </div>
     <div class="group autoplay">
-      <button id="btn-auto" class="primary" title="未記憶の国を自動で順に表示 (P)">▶ 未記憶をオートプレイ</button>
+      <button id="btn-auto" class="primary" title="未記憶の国を自動で順に表示 (P)"><span id="auto-label">▶ 未記憶をオートプレイ</span><kbd class="k">P</kbd></button>
       <label class="sel">間隔
         <select id="interval">
           <option value="4">4秒</option><option value="6">6秒</option><option value="8" selected>8秒</option>
           <option value="12">12秒</option><option value="20">20秒</option><option value="30">30秒</option>
-        </select>
+        </select><kbd class="k" title="押すたびに切替">I</kbd>
       </label>
     </div>
     <div class="spacer"></div>
     <div class="group">
-      <button id="btn-quiz" class="toggle" title="答えを隠してクイズ形式に (Q)">🙈 クイズ</button>
-      <button id="btn-shuffle" class="toggle" title="シャッフル (S)">🔀 シャッフル</button>
-      <button id="btn-full" title="全画面 (F)">⛶</button>
+      <button id="btn-quiz" class="toggle" title="答えを隠してクイズ形式に (Q)">🙈 クイズ<kbd class="k">Q</kbd></button>
+      <button id="btn-shuffle" class="toggle" title="シャッフル (S)">🔀 シャッフル<kbd class="k">S</kbd></button>
+      <button id="btn-full" title="全画面 (F)">⛶<kbd class="k">F</kbd></button>
+      <button id="btn-hide" title="操作バーを隠す (H)">▁<kbd class="k">H</kbd></button>
     </div>
   </footer>
 </div>
@@ -106,7 +108,9 @@
     </section>
     <section>
       <h3>キーボード</h3>
-      <p class="muted keys"><kbd>←</kbd><kbd>→</kbd> 前後 ／ <kbd>Space</kbd> 次へ（クイズ中は答え表示） ／ <kbd>K</kbd> 覚えた切替 ／ <kbd>P</kbd> オートプレイ ／ <kbd>Q</kbd> クイズ ／ <kbd>S</kbd> シャッフル ／ <kbd>F</kbd> 全画面 ／ <kbd>H</kbd> 操作バー非表示</p>
+      <p class="muted keys">
+        <kbd>←</kbd><kbd>→</kbd> 前／次　<kbd>Space</kbd> 次へ（クイズ中は答え表示）　<kbd>K</kbd> 覚えた→次へ／戻す　<kbd>P</kbd> オートプレイ　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> すべて／未記憶／記憶済み　<kbd>R</kbd> 地域切替　<kbd>I</kbd> 間隔切替　<kbd>Q</kbd> クイズ　<kbd>S</kbd> シャッフル　<kbd>M</kbd> 世界地図の最小化　<kbd>Z</kbd> 拡大図の最小化　<kbd>G</kbd> 国旗の最小化　<kbd>F</kbd> 全画面　<kbd>H</kbd> 操作バー表示切替　<kbd>O</kbd> 設定</p>
+      <p class="muted">各パネルの右上の「–」でも最小化できます（状態は保存されます）。</p>
     </section>
     <div class="row end"><button value="close" class="primary">閉じる</button></div>
   </form>
