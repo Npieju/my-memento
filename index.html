@@ -34,7 +34,9 @@
       <dl class="facts" id="facts">
         <div class="fact panel" data-panel="capital" data-k="capital"><dt>首都</dt><dd id="f-capital"></dd></div>
         <div class="fact panel" data-panel="currency" data-k="currency"><dt>通貨</dt><dd id="f-currency"></dd></div>
+        <div class="fact panel" data-panel="gdp" data-k="gdp"><dt>1人当たりGDP</dt><dd id="f-gdp"></dd></div>
         <div class="fact panel" data-panel="languages" data-k="languages"><dt>公用語</dt><dd id="f-languages"></dd></div>
+        <div class="fact panel" data-panel="industries" data-k="industries"><dt>主要産業</dt><dd id="f-industries"></dd></div>
         <div class="fact panel note" data-panel="note" data-k="note"><dt>ポイント</dt><dd id="f-note"></dd></div>
       </dl>
     </section>
@@ -90,7 +92,7 @@
       <h3>データ</h3>
       <p class="muted" id="dataset-info"></p>
       <p class="muted">CSVを読み込むと、国のデータを差し替えできます。列の順番は
-        <code>国旗, 国名, 首都, 通貨, 主な公用語, 地域, 備考</code>。国旗列が絵文字なら世界地図に位置が出ます。</p>
+        <code>国旗, 国名, 首都, 通貨, 主な公用語, 地域, 備考［, 1人当たりGDP(米ドル), 主要産業］</code>（［］内は省略可）。国旗列が絵文字なら世界地図に位置が出ます。</p>
       <div class="row">
         <label class="filebtn">CSVを読み込む<input type="file" id="csv-file" accept=".csv,text/csv"></label>
         <button type="button" id="btn-default-data">標準データに戻す</button>

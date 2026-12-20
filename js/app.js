@@ -152,6 +152,10 @@ function render() {
   $('#region-chip').hidden = !c.region;
   setRich('#f-capital', c.capital); setRich('#f-currency', c.currency);
   setRich('#f-languages', c.languages); setText('#f-note', c.note);
+  const eco = defaultById.get(c.id) || {};
+  const gdp = c.gdp ?? eco.gdp, yr = c.gdp != null ? c.gdpYear : eco.gdpYear;
+  setRich('#f-gdp', gdp != null ? `US$ ${Number(gdp).toLocaleString('en-US')}${yr ? `（${yr}年）` : ''}` : '');
+  setRich('#f-industries', c.industries ?? eco.industries);
   for (const f of document.querySelectorAll('.fact')) f.hidden = !f.querySelector('dd').textContent;
   const k = known.has(c.name);
   document.body.classList.toggle('is-known', k);
@@ -280,7 +284,12 @@ function parseCSV(t) {
 function importCSV(text) {
   const rows = parseCSV(text); rows.shift();
   const list = rows.map(r => r.map(s => (s || '').trim())).filter(r => r[1])
-    .map(([flag, name, capital, currency, languages, region, note]) => ({ id: flagToCode(flag) || '', flag, name, capital, currency, languages, region, note }));
+    .map(([flag, name, capital, currency, languages, region, note, gdp, industries]) => {
+      const o = { id: flagToCode(flag) || '', flag, name, capital, currency, languages, region, note };
+      const g = parseFloat((gdp || '').replace(/[,$\s]/g, '')); if (g > 0) o.gdp = Math.round(g);
+      if (industries) o.industries = industries;
+      return o;
+    });
   if (!list.length) throw new Error('読み込める行がありませんでした（1行目は見出し行として無視されます）');
   customData = list; LS.set('custom', list); applyDataset();
   return list.length;

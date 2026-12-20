@@ -51,23 +51,27 @@ h1.nowrap{white-space:nowrap;overflow-wrap:normal}
 .state-badge:empty{display:none}
 .state-badge.known{color:var(--good)}
 
-.facts{grid-area:facts;margin:0;display:flex;flex-direction:column;min-width:0}
-.fact{position:relative;display:flex;align-items:baseline;gap:1em;padding:calc(var(--u)*.55) 2.4em calc(var(--u)*.55) 0;border-top:1px solid var(--line);min-width:0}
+.facts{grid-area:facts;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:calc(var(--u)*2);min-width:0;align-content:start}
+.fact{position:relative;padding:calc(var(--u)*.6) 1.9em calc(var(--u)*.6) 0;border-top:1px solid var(--line);min-width:0}
+.fact[data-k=capital],.fact.note{grid-column:1/-1}
 .fact[hidden]{display:none}
-dt{flex:none;width:5.2em;font-size:clamp(.72rem,calc(var(--u)*1.05),1.05rem);color:var(--muted);letter-spacing:.08em}
+dt{font-size:clamp(.7rem,calc(var(--u)*.95),1rem);color:var(--muted);letter-spacing:.08em;margin-bottom:.15em}
 dd{margin:0;font-weight:700;line-height:1.3;overflow-wrap:anywhere;min-width:0}
 .fact[data-k=capital] dd{font-size:calc(var(--u)*3.4);color:var(--accent)}
 .fact[data-k=languages] dd,.fact[data-k=currency] dd{font-size:calc(var(--u)*2.2)}
-.fact.note dd{font-size:calc(var(--u)*1.8);font-weight:500;color:#cfe0ff}
+.fact[data-k=gdp] dd,.fact[data-k=industries] dd{font-size:calc(var(--u)*1.7);font-weight:600;color:#d7e3ff}
+.fact.note dd{font-size:calc(var(--u)*1.7);font-weight:500;color:#cfe0ff}
 .anno{white-space:nowrap;font-size:.55em;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:.15em}
 .fact[data-k=capital] .anno{color:#c9a15a}
 .fact.min dd{display:none}
-.fact>.min-btn{top:50%;right:0;transform:translateY(-50%)}
+.fact.min{padding-bottom:calc(var(--u)*.6)}
+.fact>.min-btn{top:calc(var(--u)*.5);right:0}
 
 /* ---------- maps ---------- */
 .map-col{display:flex;flex-direction:row;gap:var(--gap);min-height:0;min-width:0}
 .map{margin:0;position:relative;background:var(--sea);border:1px solid var(--line);border-radius:14px;overflow:hidden;min-height:0;flex:1 1 0}
-.map.main{flex-grow:1.5}
+.map.main{flex:0 0 auto;height:100%;aspect-ratio:2/1}
+.map.zoom{flex:1 1 0;min-width:0}
 .map svg{position:absolute;inset:0;width:100%;height:100%}
 .map figcaption{position:absolute;left:10px;top:6px;font-size:.72rem;color:var(--muted);letter-spacing:.1em;pointer-events:none}
 .map .sea{fill:var(--sea)}
@@ -76,7 +80,7 @@ dd{margin:0;font-weight:700;line-height:1.3;overflow-wrap:anywhere;min-width:0}
 .map .pin-ring{fill:none;stroke:var(--accent);stroke-width:2.5;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;animation:ping 1.8s ease-out infinite}
 .map .pin-dot{fill:var(--accent);stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
 @keyframes ping{0%{transform:scale(.5);opacity:1}100%{transform:scale(2.6);opacity:0}}
-.map.min{flex:0 0 auto;align-self:flex-start}
+.map.min,.map.main.min{flex:0 0 auto;align-self:flex-start;height:auto;aspect-ratio:auto}
 .map.min svg,.map.min figcaption{display:none}
 
 /* ---------- minimize ---------- */
@@ -150,15 +154,16 @@ dialog kbd{background:#0007;border:1px solid var(--line);border-bottom-width:2px
   #stage{flex:none;grid-template-rows:none}
   body.maps-min #stage{grid-template-rows:none}
   .hero{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"flag title" "facts facts";row-gap:12px}
-  .flagbox{width:min(38vw,260px)}
+  .flagbox{width:min(40vw,360px)}
   .titlebox{align-self:center}
   h1{font-size:clamp(1.6rem,8vw,3rem)}
-  .fact[data-k=capital] dd{font-size:clamp(1.5rem,7vw,2.6rem)}
-  .fact[data-k=languages] dd,.fact[data-k=currency] dd{font-size:clamp(1rem,4.4vw,1.5rem)}
-  .fact.note dd{font-size:clamp(.9rem,3.8vw,1.2rem)}
-  dt{font-size:.75rem}
-  .map-col{flex:none;flex-direction:column}
-  .map{flex:none;aspect-ratio:2/1}.map.zoom{aspect-ratio:16/10}.map.min{aspect-ratio:auto}
+  .fact[data-k=capital] dd{font-size:clamp(1.5rem,6.5vw,3rem)}
+  .fact[data-k=languages] dd,.fact[data-k=currency] dd{font-size:clamp(1rem,3.6vw,1.7rem)}
+  .fact[data-k=gdp] dd,.fact[data-k=industries] dd,.fact.note dd{font-size:clamp(.85rem,3vw,1.3rem)}
+  dt{font-size:.72rem}
+  .map-col{flex:none;flex-direction:row;height:clamp(180px,34vw,400px)}
+  .map{aspect-ratio:auto}
+  .map.main{flex:0 0 auto;height:100%;aspect-ratio:2/1;max-width:62%}
   .brand,.pos{display:none}
   .filters{flex-wrap:wrap}
   #btn-settings{margin-left:auto}
@@ -167,4 +172,11 @@ dialog kbd{background:#0007;border:1px solid var(--line);border-bottom-width:2px
   #controls button{padding:.4em .6em}
   .autoplay label,#btn-full,#btn-hide{display:none}
   html,body{max-width:100vw;overflow-x:hidden}
+}
+
+/* phones: one column of facts, stacked maps */
+@media (max-width:520px){
+  .facts{grid-template-columns:minmax(0,1fr)}
+  .map-col{flex-direction:column;height:auto}
+  .map,.map.main{flex:none;aspect-ratio:2/1;height:auto;max-width:none}.map.zoom{aspect-ratio:16/10}.map.min{aspect-ratio:auto}
 }

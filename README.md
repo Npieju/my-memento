@@ -33,4 +33,4 @@ cd tools && npm install && node build.mjs
 ```
 
 `js/data.js`（国データ・世界地図パス）と `flags/*.svg`（国旗）が再生成されます。
-地図: Natural Earth（world-atlas 110m）、国旗: flag-icons（MIT）。
+地図: Natural Earth（world-atlas 110m）、国旗: flag-icons（MIT）。1人当たりGDP: World Bank（NY.GDP.PCAP.CD、各国の最新値。`data/gdp_per_capita_wb.json`）、主要産業: `data/economy.csv`。

@@ -44,6 +44,9 @@ for (const f of fc.features) {
   if (c) shapes[c.cca2] = d; else unknownShapes.push(d);
 }
 
+// economy: GDP per capita (World Bank, latest non-empty value; downloaded once into data/) + industries
+const gdpWb = JSON.parse(fs.readFileSync(path.join(root, 'data/gdp_per_capita_wb.json'), 'utf8'));  // keyed by ISO3
+const industries = Object.fromEntries(parseCSV(fs.readFileSync(path.join(root, 'data/economy.csv'), 'utf8')).slice(1).map(r => [r[0], r.slice(1).join(',')]));
 const rows = parseCSV(fs.readFileSync(path.join(root, 'data/countries.csv'), 'utf8'));
 const head = rows.shift();
 console.log('columns:', head.join(' | '));
@@ -57,6 +60,8 @@ for (const r of rows) {
   if (!meta) { missing.push(name); }
   const o = { id: code, flag, name, capital, currency, languages, region, note };
   if (meta) {
+    const g = gdpWb[meta.cca3]; if (g) { o.gdp = g[0]; o.gdpYear = +g[1]; }
+    if (industries[code]) o.industries = industries[code]; else console.warn('no industries', code, name);
     const [lat, lng] = meta.latlng;
     const p = proj([lng, lat]);
     o.x = +p[0].toFixed(1); o.y = +p[1].toFixed(1);
