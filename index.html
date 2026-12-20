@@ -24,22 +24,19 @@
   </header>
 
   <main id="stage">
-    <section class="card-col">
-      <div class="hero">
-        <div class="flagbox panel" data-panel="flag" data-label="国旗"><img id="flag-img" alt=""><span id="flag-emoji"></span></div>
-        <div class="titlebox">
-          <div class="region-chip" id="region-chip"></div>
-          <h1 id="name"></h1>
-          <div class="state-badge" id="state-badge"></div>
-        </div>
+    <section class="hero">
+      <div class="flagbox panel" data-panel="flag" data-label="国旗"><img id="flag-img" alt=""><span id="flag-emoji"></span></div>
+      <div class="titlebox">
+        <div class="region-chip" id="region-chip"></div>
+        <h1 id="name"></h1>
+        <div class="state-badge" id="state-badge"></div>
       </div>
       <dl class="facts" id="facts">
-        <div class="fact wide panel" data-panel="capital" data-k="capital"><dt>首都</dt><dd id="f-capital"></dd></div>
+        <div class="fact panel" data-panel="capital" data-k="capital"><dt>首都</dt><dd id="f-capital"></dd></div>
         <div class="fact panel" data-panel="currency" data-k="currency"><dt>通貨</dt><dd id="f-currency"></dd></div>
-        <div class="fact panel" data-panel="languages" data-k="languages"><dt>主な公用語</dt><dd id="f-languages"></dd></div>
-        <div class="fact wide note panel" data-panel="note" data-k="note"><dt>ポイント</dt><dd id="f-note"></dd></div>
+        <div class="fact panel" data-panel="languages" data-k="languages"><dt>公用語</dt><dd id="f-languages"></dd></div>
+        <div class="fact panel note" data-panel="note" data-k="note"><dt>ポイント</dt><dd id="f-note"></dd></div>
       </dl>
-      <button id="reveal" class="reveal" hidden>タップ / Space で答えを見る</button>
     </section>
 
     <section class="map-col">
@@ -47,6 +44,7 @@
       <figure class="map zoom panel" data-panel="zoom" data-label="周辺を拡大"><svg id="map-zoom" aria-label="周辺拡大"></svg><figcaption>周辺を拡大 <kbd class="k">Z</kbd></figcaption></figure>
     </section>
 
+    <button id="reveal" class="reveal" hidden>タップ / Space で答えを見る</button>
     <div id="toast" hidden></div>
     <div id="empty" hidden>
       <div class="big">🎉</div>

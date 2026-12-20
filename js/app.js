@@ -117,7 +117,7 @@ function render() {
   img.src = code ? `flags/${code.toLowerCase()}.svg` : '';
   if (!code) box.classList.add('noimg');
   setText('#flag-emoji', c.flag);
-  setText('#name', c.name);
+  $('#name').replaceChildren(...c.name.split(/(?<=・)/).flatMap((t, i) => i ? [document.createElement('wbr'), t] : [t]));  // allow a line break after ・
   fitName();
   setText('#region-chip', c.region);
   $('#region-chip').hidden = !c.region;
@@ -136,7 +136,7 @@ function render() {
 }
 function fitName() {
   const h = $('#name'), n = [...h.textContent].length;
-  const lines = n <= 6 ? 1 : n <= 12 ? 2 : 3;      // up to 6 chars: never wrap
+  const lines = n <= 6 ? 1 : 2;      // up to 6 chars: never wrap
   h.classList.toggle('nowrap', n <= 6);
   h.style.fontSize = '';
   let fs = parseFloat(getComputedStyle(h).fontSize);
