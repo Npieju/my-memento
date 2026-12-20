@@ -115,11 +115,13 @@ body.maps-off .hero{align-self:center}
 #viewpanel .op input{width:90px;accent-color:var(--accent)}
 .presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .presets button{padding:.3em .7em;font-size:.82rem;background:#1c2a49cc}
-.view-opts{display:grid;grid-template-columns:minmax(8em,auto) auto;gap:6px 18px;align-items:center;justify-content:start}
+.view-opts{display:grid;grid-template-columns:minmax(8em,auto) auto auto;gap:6px 18px;align-items:center;justify-content:start}
 .view-opts label.show{display:flex;gap:.5em;align-items:center;white-space:nowrap;cursor:pointer}
 .view-opts input[type=range]{width:100%;accent-color:var(--accent);min-width:0}
 .view-opts output{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right;font-size:.8rem}
-.view-opts .na{color:var(--muted);font-size:.78rem}
+.view-opts .na{color:var(--muted);font-size:.78rem;grid-column:2/4}
+.view-opts .hd{color:var(--muted);font-size:.72rem}
+.view-opts label.blind{display:flex;gap:.35em;align-items:center;font-size:.8rem;color:var(--muted);cursor:pointer;white-space:nowrap}
 .view-opts .row-off>*{opacity:.45}
 .rseg{display:flex;border:1px solid #ffffff30;border-radius:8px;overflow:hidden}
 .rseg button{border:0;border-radius:0;padding:.2em .75em;background:transparent;font-size:.8rem}
@@ -145,7 +147,7 @@ body.maps-min{--u:calc(min(1.35vw,2.4vh)*var(--k))}
 body.maps-min .hero{align-self:center}
 
 /* ---------- quiz ---------- */
-body.hidden-answer #name,body.hidden-answer .name-en,body.hidden-answer .region-chip,body.hidden-answer .fact dd,body.hidden-answer .rate{filter:blur(14px);user-select:none}
+body.hidden-answer .blindable{filter:blur(14px);user-select:none}
 .reveal{display:none;position:absolute;right:var(--gap);bottom:calc(var(--gap) + 3em);z-index:3;background:var(--panel2);border-style:dashed;color:var(--text);flex:none}
 body.hidden-answer .reveal{display:block}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);z-index:3;text-align:center}
@@ -153,7 +155,10 @@ body.hidden-answer .reveal{display:block}
 #toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000c;border:1px solid var(--line);border-radius:99px;padding:.5em 1.1em;z-index:4;font-size:.9rem;pointer-events:none}
 #toast[hidden]{display:none}
 
-#progress{height:4px;flex:none}
+#progress{height:4px;flex:none;position:relative}
+#progress::after{content:"";position:absolute;top:-3px;bottom:-3px;left:calc(var(--rv,.5)*100%);width:2px;background:#ffffff80;display:none}
+body.quiz.autoplaying #progress::after{display:block}
+#progress-bar.revealed{filter:hue-rotate(150deg)}
 #progress-bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent))}
 #progress-bar.run{animation:fill var(--dur,8s) linear forwards}
 @keyframes fill{from{width:0}to{width:100%}}

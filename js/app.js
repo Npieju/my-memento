@@ -23,7 +23,7 @@ let countries = customData || DEFAULTS;
 let known = new Set(LS.get('known', []));         // keyed by country name
 let state = Object.assign({
   status: 'all', region: 'all', quiz: false,
-  shuffle: false, interval: 8, order: null, current: null, min: {},
+  shuffle: false, interval: 8, revealAt: .5, order: null, current: null, min: {},
 }, LS.get('state', {}));
 
 let order = [];       // names, in play order
@@ -33,7 +33,7 @@ let revealed = false;
 let auto = false, timer = null, revealTimer = null;
 
 const saveState = () => LS.set('state', { status: state.status, region: state.region, quiz: state.quiz,
-  shuffle: state.shuffle, interval: state.interval, order, current: cur, min: state.min, barOff: document.body.classList.contains('controls-off') });
+  shuffle: state.shuffle, interval: state.interval, revealAt: state.revealAt, order, current: cur, min: state.min, barOff: document.body.classList.contains('controls-off') });
 const saveKnown = () => LS.set('known', [...known]);
 
 /* ---------- deck ---------- */
@@ -333,6 +333,7 @@ function setIntervalSec(sec) {
   ensureIntervalOption(state.interval); syncLayoutUI(); saveState(); if (auto) schedule();
 }
 function syncLayoutUI() {
+  $('#lo-rv').value = Math.round(state.revealAt * 100); $('#lo-rv-o').textContent = Math.round(state.revealAt * 100) + '%';
   $('#lo-int').value = state.interval; $('#lo-int-o').textContent = state.interval + '秒';
   $('#lo-sp').value = layout.sp; $('#lo-sp-o').textContent = Math.round(layout.sp * 100) + '%';
   $('#lo-fit').checked = layout.fit;
@@ -345,9 +346,19 @@ function updateCounts() {
   $('#n-unknown').textContent = base.filter(c => !known.has(c.name)).length;
   document.querySelectorAll('#status-seg button').forEach(b => b.classList.toggle('on', b.dataset.status === state.status));
 }
+// which items the flash-card mode blinds (blurs) in its first phase
+let blind = new Set(LS.get('blind', ['name', 'nameEn', 'nameNative', 'capital']));
+function applyBlind() {
+  for (const [k, , sel, isText, , fitSel] of VIEW_ITEMS) {
+    if (!isText) continue;
+    const el = document.querySelector(fitSel || sel);
+    if (el) el.classList.toggle('blindable', blind.has(k));
+  }
+}
 function applyQuiz() {
   document.body.classList.toggle('quiz', state.quiz);
   document.body.classList.toggle('hidden-answer', state.quiz && !revealed);
+  document.documentElement.style.setProperty('--rv', state.revealAt);
   $('#reveal').hidden = !(state.quiz && !revealed);
   $('#btn-quiz').classList.toggle('on', state.quiz);
 }
@@ -372,7 +383,8 @@ function schedule() {
   if (!auto) return;
   const ms = state.interval * 1000;
   bar.style.setProperty('--dur', state.interval + 's'); bar.classList.add('run');
-  if (state.quiz) revealTimer = setTimeout(reveal, ms * .5);
+  bar.classList.remove('revealed');
+  if (state.quiz) revealTimer = setTimeout(() => { reveal(); bar.classList.add('revealed'); }, ms * state.revealAt);
   timer = setTimeout(next, ms);
 }
 function startAuto() {
@@ -551,6 +563,7 @@ function buildViewOpts() {
   const box = $('#view-opts'); box.innerHTML = '';
   for (const k in rowRefs) delete rowRefs[k];
   $('#vp-presets').replaceChildren(...Object.keys(PRESETS).map(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => applyPreset(n); return b; }));
+  for (const t of ['項目', '重要度', 'フラッシュカード']) { const h = document.createElement('span'); h.className = 'hd'; h.textContent = t; box.append(h); }
   for (const [k, label, , isText] of VIEW_ITEMS) {
     const v = vget(k);
     const l = document.createElement('label'); l.className = 'show';
@@ -565,6 +578,10 @@ function buildViewOpts() {
         seg.append(b);
       }
       rowRefs[k] = seg; cells.push(seg);
+      const bl = document.createElement('label'); bl.className = 'blind'; bl.title = 'フラッシュカードで前半に隠す';
+      bl.innerHTML = '<input type="checkbox"> 隠す'; const bc = bl.querySelector('input'); bc.checked = blind.has(k);
+      bc.onchange = () => { bc.checked ? blind.add(k) : blind.delete(k); LS.set('blind', [...blind]); applyBlind(); };
+      cells.push(bl);
     } else { const n = document.createElement('span'); n.className = 'na'; n.textContent = '表示／非表示のみ'; cells.push(n); }
     cb.onchange = () => { vset(k, { show: cb.checked }); cells.forEach(c => c.classList.toggle('row-off', !cb.checked)); applyView(); };
     cells.forEach(c => c.classList.toggle('row-off', !v.show));
@@ -613,7 +630,7 @@ function init() {
   buildMaps();
   if (state.barOff) document.body.classList.add('controls-off');
   try { navigator.storage?.persist?.(); } catch {}   // ask the browser not to evict our saved settings
-  buildIndex(); fillRegions(); initPanels(); applyView();
+  buildIndex(); fillRegions(); initPanels(); applyView(); applyBlind();
   cur = state.current && byName.has(state.current) ? state.current : order[0];
   ensureIntervalOption(state.interval);
   $('#btn-shuffle').classList.toggle('on', state.shuffle);
@@ -637,6 +654,7 @@ function init() {
   $('#region').onchange = e => setRegion(e.target.value);
   $('#interval').onchange = e => setIntervalSec(+e.target.value);
   $('#lo-int').oninput = e => setIntervalSec(+e.target.value);
+  $('#lo-rv').oninput = e => { state.revealAt = +e.target.value / 100; document.documentElement.style.setProperty('--rv', state.revealAt); syncLayoutUI(); saveState(); if (auto) schedule(); };
   document.querySelectorAll('#status-seg button').forEach(b => b.onclick = () => setStatus(b.dataset.status));
 
   const dlg = $('#dlg');
@@ -655,7 +673,7 @@ function init() {
     e.target.value = '';
   };
   $('#btn-default-data').onclick = () => { customData = null; LS.del('custom'); applyDataset(); $('#csv-msg').textContent = '標準データに戻しました'; };
-  $('#btn-reset-view').onclick = () => { view = {}; LS.del('view3'); layout = { ...LAYOUT_DEFAULT }; LS.del('layout2'); buildViewOpts(); applyView(); syncLayoutUI(); fitLayout(); };
+  $('#btn-reset-view').onclick = () => { view = {}; LS.del('view3'); layout = { ...LAYOUT_DEFAULT }; LS.del('layout2'); blind = new Set(['name', 'nameEn', 'nameNative', 'capital']); LS.del('blind'); applyBlind(); buildViewOpts(); applyView(); syncLayoutUI(); fitLayout(); };
   $('#lo-sp').oninput = e => setLayout({ sp: +e.target.value });
   $('#lo-fit').onchange = e => setLayout({ fit: e.target.checked });
   syncLayoutUI();
