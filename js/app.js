@@ -312,7 +312,8 @@ function fitLayout() {
   let f = 1; root.style.setProperty('--fit', f); fitNameOnly();
   const over = () => st.scrollHeight > st.clientHeight + 1 || st.scrollWidth > st.clientWidth + 1;
   if (layout.fit) {
-    for (let i = 0; i < 24 && over() && f > .35; i++) { f = +(f * .94).toFixed(3); root.style.setProperty('--fit', f); fitNameOnly(); }
+    const floor = matchMedia('(max-width:520px)').matches ? .8 : .35;   // phones: keep text readable, scroll instead of shrinking further
+    for (let i = 0; i < 24 && over() && f > floor; i++) { f = +(f * .94).toFixed(3); root.style.setProperty('--fit', f); fitNameOnly(); }
   }
   st.style.overflow = over() ? 'auto' : 'hidden';   // only scrolls as a last resort
   fitting = false;
@@ -398,7 +399,7 @@ function stopAuto() {
   auto = false; document.body.classList.remove('autoplaying', 'idle');
   clearTimeout(timer); clearTimeout(revealTimer);
   $('#progress-bar').classList.remove('run');
-  $('#auto-label').innerHTML = '▶ <span class="lbl-x">未記憶を</span>オートプレイ'; $('#btn-auto').classList.remove('on');
+  $('#auto-label').innerHTML = '▶ <span class="lbl-x">未記憶を</span>オート<span class="lbl-y">プレイ</span>'; $('#btn-auto').classList.remove('on');
 }
 const toggleAuto = () => auto ? stopAuto() : startAuto();
 
@@ -563,7 +564,7 @@ function buildViewOpts() {
   const box = $('#view-opts'); box.innerHTML = '';
   for (const k in rowRefs) delete rowRefs[k];
   $('#vp-presets').replaceChildren(...Object.keys(PRESETS).map(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => applyPreset(n); return b; }));
-  for (const t of ['項目', '重要度', 'フラッシュカード']) { const h = document.createElement('span'); h.className = 'hd'; h.textContent = t; box.append(h); }
+  for (const t of ['項目', '重要度', '🃏 隠す']) { const h = document.createElement('span'); h.className = 'hd'; h.textContent = t; box.append(h); }
   for (const [k, label, , isText] of VIEW_ITEMS) {
     const v = vget(k);
     const l = document.createElement('label'); l.className = 'show';

@@ -218,11 +218,41 @@ dialog kbd{background:#0007;border:1px solid var(--line);border-bottom-width:2px
   #controls .lbl,#controls kbd.k,#controls label.sel{display:none}
   .group{gap:5px}
 }
-/* phones: single column of facts, compact bars */
+/* ---------- phones (iPhone etc.): readable text, two-column facts, thin bars ---------- */
 @media (max-width:520px){
-  .facts{grid-template-columns:minmax(0,1fr)}
-  .lbl-x{display:none}
-  #topbar{padding:6px 10px;gap:6px}
+  :root,body.maps-min{--u:calc(2.2vw*var(--k))}
+  #topbar{position:relative;flex-wrap:wrap;padding:6px 8px;gap:5px 6px}
+  .filters{display:contents}                 /* tabs + icons on row 1, region picker on row 2 */
+  .spacer{display:none}
+  #topbar .seg{order:1}
+  #btn-view{order:2;margin-left:auto}
+  #btn-settings{order:3}
+  label.sel:has(#region){order:4;flex:1 1 100%}
+  .seg{flex:none}
+  .seg button{padding:.35em .55em;font-size:.8rem}
+  .seg button i,.seg kbd{display:none}
+  #region{flex:1;min-width:0;max-width:none;font-size:.8rem;padding:.25em .4em}
+  #topbar .icon{padding:.3em .5em}
+  #controls{flex-wrap:nowrap;gap:5px;padding:5px 8px calc(7px*var(--sp,1))}
+  #controls button{padding:.4em .55em;font-size:.82rem}
+  #controls .lbl,#controls .lbl-x,#controls .lbl-y,#controls kbd.k,#controls .spacer{display:none}
+  #controls .group{gap:5px}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}   /* automatic two-column layout */
+  .flagbox{width:calc(var(--u)*var(--fs-flag)*.5)}
+  #stage{grid-template-rows:auto minmax(110px,1fr)}
+  .reveal{position:absolute;top:100%;right:8px;z-index:6;margin-top:4px}
+  .reveal .lbl-x{display:none}
+  .min-btn{display:none}
+  .panel.min>.min-btn{display:inline-flex}
+  /* view panel as a compact bottom sheet */
+  #viewpanel{left:6px;right:6px;bottom:6px;width:auto;max-height:70dvh;padding:8px 10px;font-size:.8rem}
+  #viewpanel header{gap:8px;margin-bottom:6px}
+  .layout-opts{grid-template-columns:auto 1fr 2.8em;gap:4px 8px}
+  .view-opts{grid-template-columns:auto auto auto;justify-content:space-between;gap:4px 8px}
+  .rseg button{padding:.15em .5em;font-size:.75rem}
+  .presets{gap:4px}.presets button{padding:.25em .55em;font-size:.75rem}
+  #viewpanel footer .muted{display:none}
+  .tier-head{font-size:.7rem}
 }
 
 /* layout panel inside the view panel */

@@ -69,7 +69,7 @@
       <button id="btn-unknown" class="mark unknown" title="未記憶に戻す (K)">↺ 未記憶に戻す<kbd class="k">K</kbd></button>
     </div>
     <div class="group autoplay">
-      <button id="btn-auto" class="primary" title="未記憶の国を自動で順に表示 (P)"><span id="auto-label">▶ <span class="lbl-x">未記憶を</span>オートプレイ</span><kbd class="k">P</kbd></button>
+      <button id="btn-auto" class="primary" title="未記憶の国を自動で順に表示 (P)"><span id="auto-label">▶ <span class="lbl-x">未記憶を</span>オート<span class="lbl-y">プレイ</span></span><kbd class="k">P</kbd></button>
       <button id="btn-quiz" class="toggle" title="フラッシュカード：選んだ項目を前半は隠し、後半に表示（自動再生中は自動で切り替わる） (Q)">🃏 <span class="lbl">フラッシュカード</span><kbd class="k">Q</kbd></button>
       <label class="sel">間隔
         <select id="interval">
@@ -99,7 +99,7 @@
     <span>自動再生の待機時間</span><input type="range" id="lo-int" min="2" max="60" step="1"><output id="lo-int-o"></output>
     <label class="chk"><input type="checkbox" id="lo-fit"> スクロールなしで画面に収める（はみ出すときは自動で縮小）</label>
   </div>
-  <div class="tier-head">項目ごとの重要度（文字サイズは枠に合わせて自動調整）／ フラッシュカードで隠す項目</div>
+  <div class="tier-head">項目ごとの重要度（文字サイズは自動調整）／ 🃏で隠す項目</div>
   <div class="presets" id="vp-presets"></div>
   <div id="view-opts" class="view-opts"></div>
   <footer><span class="muted">主要情報＝大きく強調　情報＝標準　副情報＝小さく控えめ。同じ区分の項目は同じ見た目になり、長い文字は枠に収まるよう自動で縮みます。</span><button type="button" id="btn-reset-view">初期化</button></footer>
