@@ -55,6 +55,7 @@ const SYM_FIX = { BTN: 'Nu.', MVR: 'Rf', UZS: 'soʻm', TMT: 'm', TJS: 'SM', IRR:
   BGN: 'лв', RSD: 'дин.', MKD: 'ден', ALL: 'L', BYN: 'Br', MDL: 'L', LYD: 'ل.د', TND: 'د.ت', DZD: 'د.ج', MAD: 'د.م.', SDG: 'ج.س.', ETB: 'Br', ERN: 'Nfk', DJF: 'Fdj', SOS: 'Sh', KES: 'KSh', UGX: 'USh', TZS: 'TSh', BIF: 'FBu', CDF: 'FC', SLL: 'Le', MRU: 'UM', CVE: '$', MWK: 'MK', MZN: 'MT', ZWG: 'ZiG', LSL: 'L', SZL: 'E', SCR: 'SR', PAB: 'B/.', HTG: 'G', PEN: 'S/', VES: 'Bs.S', PGK: 'K', VUV: 'VT', WST: 'T', GMD: 'D', KGS: 'с', CHF: 'CHF', KPW: '₩', GBP: '£' };
 const curSymbols = {};
 const symOf = code => SYM_FIX[code] || new Intl.NumberFormat('en', { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find(p => p.type === 'currency').value;
+const natives = Object.fromEntries(parseCSV(fs.readFileSync(path.join(root, 'data/native_names.csv'), 'utf8')).slice(1).map(r => [r[0], r.slice(1).join(',')]));
 const EN_FIX = { CV: 'Cabo Verde', CI: "Côte d'Ivoire" };
 const rows = parseCSV(fs.readFileSync(path.join(root, 'data/countries.csv'), 'utf8'));
 const head = rows.shift();
@@ -71,6 +72,7 @@ for (const r of rows) {
   if (meta) {
     const cur = CUR_OVERRIDE[code] || Object.keys(meta.currencies || {})[0];
     if (cur) { o.cur = cur; curSymbols[cur] = symOf(cur); if (usd.rates[cur] == null) console.warn('no rate for', cur, name); }
+    if (natives[code]) o.nat = natives[code]; else console.warn('no native name', code, name);
     const g = gdpWb[meta.cca3]; if (g) { o.gdp = g[0]; o.gdpYear = +g[1]; }
     if (industries[code]) o.industries = industries[code]; else console.warn('no industries', code, name);
     const [lat, lng] = meta.latlng;

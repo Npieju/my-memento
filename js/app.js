@@ -179,6 +179,7 @@ function render() {
   setText('#flag-emoji', c.flag);
   $('#name').replaceChildren(...c.name.split(/(?<=・)/).flatMap((t, i) => i ? [document.createElement('wbr'), t] : [t]));  // allow a line break after ・
   setText('#name-en', c.en || (defaultById.get(c.id) || {}).en);
+  { const nat = c.nat || (defaultById.get(c.id) || {}).nat; setText('#name-native', nat && nat !== $('#name-en').textContent && nat !== c.name ? nat : ''); }   // hide when identical to the English or Japanese name
   fitName();
   setText('#region-chip', c.region);
   $('#region-chip').hidden = !c.region;
@@ -340,7 +341,7 @@ function refreshInfo() {
 
 /* ---------- per-user view options ---------- */
 const VIEW_ITEMS = [
-  ['name', '国名', '#name', true], ['nameEn', '　└ 英語名', '#name-en', true], ['region', '地域タグ', '#region-chip', true], ['flag', '国旗（大きさ）', '.flagbox', true],
+  ['name', '国名', '#name', true], ['nameEn', '　└ 英語名', '#name-en', true], ['nameNative', '　└ 現地での表記', '#name-native', true], ['region', '地域タグ', '#region-chip', true], ['flag', '国旗（大きさ）', '.flagbox', true],
   ['capital', '首都', '.fact[data-k=capital]', true], ['currency', '通貨', '.fact[data-k=currency]', true], ['rate', '　└ 為替レート', '#f-rate', true],
   ['gdp', '1人当たりGDP', '.fact[data-k=gdp]', true], ['languages', '公用語', '.fact[data-k=languages]', true],
   ['industries', '主要産業', '.fact[data-k=industries]', true], ['note', 'ポイント', '.fact[data-k=note]', true],

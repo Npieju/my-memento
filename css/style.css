@@ -49,6 +49,7 @@ h1{order:1;flex:0 1 100%;min-width:0;margin:0;font-size:calc(var(--u)*6*var(--s-
 h1.nowrap{white-space:nowrap;overflow-wrap:normal}
 .name-en{order:1;flex:0 1 100%;min-width:0;margin-top:calc(var(--u)*-.2);font-size:calc(var(--u)*2.3*var(--s-nameEn,1));font-weight:500;letter-spacing:.02em;color:var(--muted);overflow-wrap:anywhere}
 .name-en:empty{display:none}
+.name-native{font-size:calc(var(--u)*2.1*var(--s-nameNative,1));color:#7f90b8;unicode-bidi:plaintext;text-align:left;margin-top:0}
 h1.nowrap-x{white-space:nowrap;overflow-wrap:normal}
 .state-badge{order:3;font-size:clamp(.8rem,calc(var(--u)*1.1),1.1rem);color:var(--muted)}
 .state-badge:empty{display:none}
@@ -181,6 +182,7 @@ dialog kbd{background:#0007;border:1px solid var(--line);border-bottom-width:2px
   .titlebox{align-self:center}
   h1{font-size:calc(clamp(1.6rem,8vw,3rem)*var(--s-name,1))}
   .name-en{font-size:calc(clamp(.9rem,4vw,1.4rem)*var(--s-nameEn,1))}
+  .name-native{font-size:calc(clamp(.85rem,3.6vw,1.3rem)*var(--s-nameNative,1))}
   .fact[data-k=capital] dd{font-size:calc(clamp(1.5rem,6.5vw,3rem)*var(--s-capital,1))}
   .fact[data-k=currency] dd{font-size:calc(clamp(1rem,3.6vw,1.7rem)*var(--s-currency,1))}
   .fact[data-k=languages] dd{font-size:calc(clamp(1rem,3.6vw,1.7rem)*var(--s-languages,1))}
