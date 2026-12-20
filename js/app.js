@@ -208,7 +208,6 @@ function fitNameOnly() {
   h.classList.toggle('nowrap', n <= 6);
   h.style.fontSize = '';
   let fs = parseFloat(getComputedStyle(h).fontSize);
-  if (n > 6) { fs *= .8; h.style.fontSize = fs + 'px'; }   // long names wrap to 2 lines: keep them from crowding out the maps
   const over = () => h.scrollWidth > h.clientWidth + 1 || h.getBoundingClientRect().height > fs * 1.15 * lines + 2;
   while (over() && fs > 14) { fs -= 2; h.style.fontSize = fs + 'px'; }
 }
