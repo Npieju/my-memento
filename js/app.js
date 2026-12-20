@@ -202,7 +202,7 @@ function render() {
   saveState();
   preloadAround();
 }
-function fitName() {
+function fitNameOnly() {
   const h = $('#name'), n = [...h.textContent].length;
   const lines = n <= 6 ? 1 : 2;      // up to 6 chars: never wrap
   h.classList.toggle('nowrap', n <= 6);
@@ -212,6 +212,31 @@ function fitName() {
   const over = () => h.scrollWidth > h.clientWidth + 1 || h.getBoundingClientRect().height > fs * 1.15 * lines + 2;
   while (over() && fs > 14) { fs -= 2; h.style.fontSize = fs + 'px'; }
 }
+/* ---------- layout: spacing / overall size / auto-fit to the screen ---------- */
+const LAYOUT_DEFAULT = { sp: .75, zoom: 1, fit: true };
+let layout = Object.assign({}, LAYOUT_DEFAULT, LS.get('layout', {}));
+let fitting = false;
+function fitName() { fitLayout(); }
+function fitLayout() {
+  if (fitting) return; fitting = true;
+  const root = document.documentElement, st = $('#stage');
+  root.style.setProperty('--sp', layout.sp); root.style.setProperty('--zoom', layout.zoom);
+  let f = 1; root.style.setProperty('--fit', f); fitNameOnly();
+  const over = () => st.scrollHeight > st.clientHeight + 1 || st.scrollWidth > st.clientWidth + 1;
+  if (layout.fit) {
+    for (let i = 0; i < 24 && over() && f > .35; i++) { f = +(f * .94).toFixed(3); root.style.setProperty('--fit', f); fitNameOnly(); }
+  }
+  st.style.overflow = over() ? 'auto' : 'hidden';   // only scrolls as a last resort
+  fitting = false;
+}
+function setLayout(patch) { layout = { ...layout, ...patch }; LS.set('layout', layout); fitLayout(); syncLayoutUI(); }
+function syncLayoutUI() {
+  $('#lo-sp').value = layout.sp; $('#lo-sp-o').textContent = Math.round(layout.sp * 100) + '%';
+  $('#lo-zoom').value = layout.zoom; $('#lo-zoom-o').textContent = Math.round(layout.zoom * 100) + '%';
+  $('#lo-fit').checked = layout.fit;
+  if (!$('#viewpanel').hidden) refreshPx();
+}
+
 function updateCounts() {
   const base = countries.filter(inRegion);
   $('#n-all').textContent = base.length;
@@ -260,7 +285,7 @@ function stopAuto() {
   auto = false; document.body.classList.remove('autoplaying', 'idle');
   clearTimeout(timer); clearTimeout(revealTimer);
   $('#progress-bar').classList.remove('run');
-  $('#auto-label').textContent = '▶ 未記憶をオートプレイ'; $('#btn-auto').classList.remove('on');
+  $('#auto-label').innerHTML = '▶ <span class="lbl-x">未記憶を</span>オートプレイ'; $('#btn-auto').classList.remove('on');
 }
 const toggleAuto = () => auto ? stopAuto() : startAuto();
 
@@ -516,7 +541,11 @@ function init() {
     e.target.value = '';
   };
   $('#btn-default-data').onclick = () => { customData = null; LS.del('custom'); applyDataset(); $('#csv-msg').textContent = '標準データに戻しました'; };
-  $('#btn-reset-view').onclick = () => { view = {}; LS.del('view'); buildViewOpts(); applyView(); };
+  $('#btn-reset-view').onclick = () => { view = {}; LS.del('view'); layout = { ...LAYOUT_DEFAULT }; LS.del('layout'); buildViewOpts(); applyView(); syncLayoutUI(); fitLayout(); };
+  $('#lo-sp').oninput = e => setLayout({ sp: +e.target.value });
+  $('#lo-zoom').oninput = e => setLayout({ zoom: +e.target.value });
+  $('#lo-fit').onchange = e => setLayout({ fit: e.target.checked });
+  syncLayoutUI();
   $('#btn-view').onclick = () => toggleViewPanel();
   $('#vp-close').onclick = () => toggleViewPanel(false);
   const op = $('#vp-op'); op.value = LS.get('vpOpacity', .8);
