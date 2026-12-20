@@ -33,7 +33,7 @@ let revealed = false;
 let auto = false, timer = null, revealTimer = null;
 
 const saveState = () => LS.set('state', { status: state.status, region: state.region, quiz: state.quiz,
-  shuffle: state.shuffle, interval: state.interval, order, current: cur, min: state.min });
+  shuffle: state.shuffle, interval: state.interval, order, current: cur, min: state.min, barOff: document.body.classList.contains('controls-off') });
 const saveKnown = () => LS.set('known', [...known]);
 
 /* ---------- deck ---------- */
@@ -590,12 +590,14 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = fal
 function cycle(sel) { const o = [...sel.options]; sel.selectedIndex = (sel.selectedIndex + 1) % o.length; sel.dispatchEvent(new Event('change')); }
 function toggleBar() {
   const off = document.body.classList.toggle('controls-off');
-  if (off) toast('H キーで操作バーを再表示'); fitName();
+  if (off) toast('H キーで操作バーを再表示'); fitName(); saveState();
 }
 
 /* ---------- wiring ---------- */
 function init() {
   buildMaps();
+  if (state.barOff) document.body.classList.add('controls-off');
+  try { navigator.storage?.persist?.(); } catch {}   // ask the browser not to evict our saved settings
   buildIndex(); fillRegions(); initPanels(); applyView();
   cur = state.current && byName.has(state.current) ? state.current : order[0];
   $('#interval').value = String(state.interval);
